@@ -1,0 +1,20 @@
+<Project>
+
+  <!-- Settings shared by every project in the solution. Keeping them here means a
+       new project inherits the house rules automatically instead of copying them. -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>12.0</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <!-- Warnings stay warnings locally so a work-in-progress build is not blocked;
+         CI passes -warnaserror to make them fatal there. See .github/workflows/ci.yml. -->
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <Product>InfraSphere</Product>
+    <Company>InfraSphere</Company>
+  </PropertyGroup>
+
+</Project>
