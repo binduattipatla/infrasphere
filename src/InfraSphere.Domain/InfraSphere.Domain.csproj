@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The innermost layer: entities, enums and the permission catalogue.
+       It deliberately has zero package references. Nothing about EF Core, ASP.NET
+       Core or JWT belongs here, and the empty ItemGroup below is the reminder. -->
+  <PropertyGroup>
+    <RootNamespace>InfraSphere.Domain</RootNamespace>
+    <AssemblyName>InfraSphere.Domain</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup Label="No package references by design — see comment above." />
+
+</Project>
