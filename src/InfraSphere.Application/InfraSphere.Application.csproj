@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Use cases, DTOs and the interfaces the outer layers implement.
+       Like Domain, this project has no package references: it knows nothing about EF
+       Core, ASP.NET Core or any specific token library, which is what lets the whole
+       layer be unit-tested with plain fakes and no database. -->
+  <PropertyGroup>
+    <RootNamespace>InfraSphere.Application</RootNamespace>
+    <AssemblyName>InfraSphere.Application</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\InfraSphere.Domain\InfraSphere.Domain.csproj" />
+  </ItemGroup>
+
+</Project>
