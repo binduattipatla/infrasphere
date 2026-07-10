@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The outward-facing implementations: EF Core persistence, password hashing, JWT
+       issuing, email. Everything here implements an interface declared in Application,
+       so a swap (a different database, a real mail provider) is a registration change. -->
+  <PropertyGroup>
+    <RootNamespace>InfraSphere.Infrastructure</RootNamespace>
+    <AssemblyName>InfraSphere.Infrastructure</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" />
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
+    <PackageReference Include="System.IdentityModel.Tokens.Jwt" />
+    <PackageReference Include="Microsoft.Extensions.Options.ConfigurationExtensions" />
+    <PackageReference Include="Microsoft.Extensions.Configuration.Binder" />
+
+    <!-- Design-time only: supplies `dotnet ef migrations`. PrivateAssets keeps it out of
+         the published output. -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\InfraSphere.Application\InfraSphere.Application.csproj" />
+    <ProjectReference Include="..\InfraSphere.Domain\InfraSphere.Domain.csproj" />
+  </ItemGroup>
+
+</Project>
