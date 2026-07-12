@@ -1,0 +1,44 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <!-- The HTTP surface: controllers, JWT wiring, permission-based authorization.
+       It composes Application and Infrastructure and contains no business rules of
+       its own — a controller action validates, delegates and maps the result. -->
+  <PropertyGroup>
+    <RootNamespace>InfraSphere.Api</RootNamespace>
+    <AssemblyName>InfraSphere.Api</AssemblyName>
+    <UserSecretsId>infrasphere-api-3f6c1d2a</UserSecretsId>
+    <!-- Swagger surfaces these comments in the API docs. -->
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <!-- Missing XML comment on a public member: not worth failing a build over. -->
+    <NoWarn>$(NoWarn);1591</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
+    <PackageReference Include="Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore" />
+    <PackageReference Include="Swashbuckle.AspNetCore" />
+    <PackageReference Include="Serilog.AspNetCore" />
+    <PackageReference Include="Serilog.Sinks.Console" />
+    <PackageReference Include="Serilog.Sinks.File" />
+    <PackageReference Include="Serilog.Formatting.Compact" />
+
+    <!-- Referenced by the API project so that `dotnet ef` can be run from here, with the
+         migrations themselves emitted into the Infrastructure assembly. -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\InfraSphere.Application\InfraSphere.Application.csproj" />
+    <ProjectReference Include="..\InfraSphere.Domain\InfraSphere.Domain.csproj" />
+    <ProjectReference Include="..\InfraSphere.Infrastructure\InfraSphere.Infrastructure.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="InfraSphere.UnitTests" />
+    <InternalsVisibleTo Include="InfraSphere.IntegrationTests" />
+  </ItemGroup>
+
+</Project>
