@@ -1,0 +1,40 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Unit tests for the Domain and Application layers, plus the security primitives in
+       Infrastructure. They run entirely in memory: no database, no clock, no network,
+       so the whole suite finishes in seconds and is safe to run on every save. -->
+  <PropertyGroup>
+    <RootNamespace>InfraSphere.UnitTests</RootNamespace>
+    <AssemblyName>InfraSphere.UnitTests</AssemblyName>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+    <PackageReference Include="FluentAssertions" />
+    <PackageReference Include="coverlet.collector">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\InfraSphere.Domain\InfraSphere.Domain.csproj" />
+    <ProjectReference Include="..\..\src\InfraSphere.Application\InfraSphere.Application.csproj" />
+    <ProjectReference Include="..\..\src\InfraSphere.Infrastructure\InfraSphere.Infrastructure.csproj" />
+    <!-- For the host-free parts of the API contract: error-key normalisation and
+         correlation-id validation. Nothing here starts the web host. -->
+    <ProjectReference Include="..\..\src\InfraSphere.Api\InfraSphere.Api.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+</Project>
