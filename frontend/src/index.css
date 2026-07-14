@@ -1,0 +1,575 @@
+/* ---------------------------------------------------------------------------
+   InfraSphere — design tokens and base styles.
+
+   Hand-written CSS rather than a utility framework: sprint 1 is a handful of
+   screens, and a token layer plus a few components is less to carry than a
+   build-time dependency. Every colour is a custom property, so a later theme
+   or a design system swap is a change to :root and nothing else.
+   --------------------------------------------------------------------------- */
+
+:root {
+  color-scheme: light dark;
+
+  --surface: #ffffff;
+  --surface-sunken: #f4f6f8;
+  --surface-raised: #ffffff;
+  --border: #d8dee5;
+  --border-strong: #b6c0cb;
+
+  --text: #16202b;
+  --text-muted: #5b6b7c;
+  --text-inverse: #ffffff;
+
+  --accent: #0b6b63;
+  --accent-hover: #095a53;
+  --accent-subtle: #e6f2f0;
+
+  --danger: #a52222;
+  --danger-subtle: #fbeaea;
+  --success: #1c6b3a;
+  --success-subtle: #e7f4ec;
+  --info: #1b4f87;
+  --info-subtle: #e8f0f9;
+
+  --radius: 8px;
+  --radius-lg: 12px;
+  --shadow: 0 1px 2px rgb(16 32 43 / 6%), 0 4px 16px rgb(16 32 43 / 6%);
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+
+  --font: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --surface: #131a21;
+    --surface-sunken: #0d1319;
+    --surface-raised: #1a232c;
+    --border: #2b3641;
+    --border-strong: #3d4b58;
+
+    --text: #e8edf2;
+    --text-muted: #9aa9b8;
+
+    --accent: #4dbfb2;
+    --accent-hover: #62d0c3;
+    --accent-subtle: #12312e;
+
+    --danger: #f08a8a;
+    --danger-subtle: #35191a;
+    --success: #7fd39f;
+    --success-subtle: #14291d;
+    --info: #8ab6e8;
+    --info-subtle: #16232f;
+
+    --shadow: 0 1px 2px rgb(0 0 0 / 30%), 0 4px 16px rgb(0 0 0 / 25%);
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font);
+  font-size: 15px;
+  line-height: 1.55;
+  color: var(--text);
+  background: var(--surface-sunken);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3 {
+  margin: 0 0 var(--space-2);
+  line-height: 1.25;
+  font-weight: 600;
+}
+
+p {
+  margin: 0 0 var(--space-3);
+}
+
+a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+a:hover {
+  color: var(--accent-hover);
+}
+
+code {
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+}
+
+/* Every interactive element gets the same visible focus ring. Removing it is the
+   single most common accessibility regression in a form-heavy app. */
+:where(a, button, input, select, textarea):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: var(--radius);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.muted {
+  color: var(--text-muted);
+}
+
+.small {
+  font-size: 13px;
+}
+
+.stack > * + * {
+  margin-top: var(--space-5);
+}
+
+/* --------------------------------------------------------------- Layouts */
+
+.page-centre {
+  display: grid;
+  place-items: center;
+  gap: var(--space-3);
+  min-height: 60vh;
+  padding: var(--space-5);
+}
+
+.auth-layout {
+  display: grid;
+  place-items: center;
+  min-height: 100%;
+  padding: var(--space-5);
+}
+
+.auth-layout__panel {
+  width: 100%;
+  max-width: 460px;
+  padding: var(--space-6);
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow);
+}
+
+.auth-layout__brand {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  margin-bottom: var(--space-6);
+}
+
+.auth-layout__footer {
+  margin-top: var(--space-6);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border);
+}
+
+.brand-mark {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  font-weight: 700;
+  font-size: 14px;
+  letter-spacing: 0.04em;
+  color: var(--text-inverse);
+  background: var(--accent);
+  border-radius: var(--radius);
+}
+
+.brand-name {
+  margin: 0;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+.brand-tagline {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.app-layout {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+
+.app-header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  align-items: center;
+  padding: var(--space-3) var(--space-5);
+  background: var(--surface-raised);
+  border-bottom: 1px solid var(--border);
+}
+
+.app-header__brand {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.app-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  flex: 1;
+}
+
+.app-nav__link {
+  padding: var(--space-2) var(--space-3);
+  font-size: 14px;
+  color: var(--text-muted);
+  text-decoration: none;
+  border-radius: var(--radius);
+}
+
+.app-nav__link:hover {
+  color: var(--text);
+  background: var(--surface-sunken);
+}
+
+.app-nav__link--active {
+  color: var(--accent);
+  background: var(--accent-subtle);
+  font-weight: 550;
+}
+
+.app-header__user {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+}
+
+.app-header__identity {
+  display: flex;
+  flex-direction: column;
+  text-align: right;
+}
+
+.app-header__name {
+  font-weight: 550;
+  font-size: 14px;
+}
+
+.app-main {
+  width: 100%;
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: var(--space-6) var(--space-5);
+}
+
+/* ---------------------------------------------------------------- Cards */
+
+.card {
+  padding: var(--space-5);
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow);
+}
+
+.card--narrow {
+  max-width: 520px;
+}
+
+.card__title {
+  font-size: 20px;
+}
+
+.detail-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: var(--space-4);
+  margin: var(--space-4) 0 0;
+}
+
+.detail-grid dt {
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+}
+
+.detail-grid dd {
+  margin: var(--space-1) 0 0;
+  font-weight: 500;
+}
+
+.permission-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: var(--space-4);
+  margin-top: var(--space-4);
+}
+
+.permission-group__title {
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+}
+
+.permission-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.permission-list li {
+  padding: var(--space-1) 0;
+}
+
+/* ---------------------------------------------------------------- Forms */
+
+.field {
+  margin-bottom: var(--space-4);
+}
+
+.field__label {
+  display: block;
+  margin-bottom: var(--space-1);
+  font-size: 14px;
+  font-weight: 550;
+}
+
+.field__input {
+  width: 100%;
+  padding: 10px var(--space-3);
+  font: inherit;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+}
+
+.field__input:hover {
+  border-color: var(--accent);
+}
+
+.field__input--invalid {
+  border-color: var(--danger);
+}
+
+.field__hint,
+.field__error {
+  margin: var(--space-1) 0 0;
+  font-size: 13px;
+}
+
+.field__hint {
+  color: var(--text-muted);
+}
+
+.field__error {
+  color: var(--danger);
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 var(--space-3);
+}
+
+@media (max-width: 480px) {
+  .form-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.form-row {
+  display: flex;
+  margin-bottom: var(--space-4);
+}
+
+.form-row--between {
+  justify-content: space-between;
+  align-items: center;
+}
+
+.form-footer {
+  margin-top: var(--space-5);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border);
+}
+
+.button {
+  display: inline-flex;
+  gap: var(--space-2);
+  align-items: center;
+  justify-content: center;
+  padding: 10px var(--space-4);
+  font: inherit;
+  font-weight: 550;
+  cursor: pointer;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+}
+
+.button--primary {
+  width: 100%;
+  color: var(--text-inverse);
+  background: var(--accent);
+}
+
+.button--primary:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
+
+.button--ghost {
+  color: var(--text-muted);
+  background: transparent;
+  border-color: var(--border-strong);
+}
+
+.button--ghost:hover {
+  color: var(--text);
+  background: var(--surface-sunken);
+}
+
+.button:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.link-button {
+  padding: 0;
+  font: inherit;
+  color: var(--accent);
+  text-decoration: underline;
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+/* --------------------------------------------------------------- Alerts */
+
+.alert {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-4);
+  margin-bottom: var(--space-4);
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  font-size: 14px;
+}
+
+.alert p:last-child,
+.alert ul:last-child {
+  margin-bottom: 0;
+}
+
+.alert ul {
+  margin: var(--space-1) 0 0;
+  padding-left: var(--space-5);
+}
+
+.alert__title {
+  font-weight: 600;
+}
+
+.alert--error {
+  color: var(--danger);
+  background: var(--danger-subtle);
+  border-color: color-mix(in srgb, var(--danger) 30%, transparent);
+}
+
+.alert--success {
+  color: var(--success);
+  background: var(--success-subtle);
+  border-color: color-mix(in srgb, var(--success) 30%, transparent);
+}
+
+.alert--info {
+  color: var(--info);
+  background: var(--info-subtle);
+  border-color: color-mix(in srgb, var(--info) 30%, transparent);
+}
+
+/* -------------------------------------------------- Password requirements */
+
+.requirements {
+  margin: calc(var(--space-3) * -1) 0 var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  list-style: none;
+  background: var(--surface-sunken);
+  border-radius: var(--radius);
+  font-size: 13px;
+}
+
+.requirements__item {
+  display: flex;
+  gap: var(--space-2);
+  align-items: baseline;
+  color: var(--text-muted);
+}
+
+.requirements__item--met {
+  color: var(--success);
+}
+
+/* -------------------------------------------------------------- Spinner */
+
+.spinner {
+  display: inline-block;
+  width: 20px;
+  height: 20px;
+  border: 2px solid var(--border-strong);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+}
+
+.spinner--inline {
+  width: 14px;
+  height: 14px;
+  border-width: 2px;
+  border-top-color: currentcolor;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Respect a reduced-motion preference: the spinner still communicates "busy" through
+   the disabled button and the live region, so the rotation is not load-bearing. */
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation-duration: 3s;
+  }
+}

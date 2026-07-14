@@ -1,0 +1,72 @@
+import { Route, Routes } from 'react-router-dom'
+import { AnonymousOnlyRoute, ProtectedRoute } from '@/auth/ProtectedRoute'
+import { Permissions } from '@/auth/permissions'
+import { AppLayout, AuthLayout } from '@/layout/Layouts'
+import { ForgotPasswordPage } from '@/pages/ForgotPasswordPage'
+import { LoginPage } from '@/pages/LoginPage'
+import { OverviewPage } from '@/pages/OverviewPage'
+import { NotFoundPage, PlaceholderPage } from '@/pages/PlaceholderPage'
+import { RegisterPage } from '@/pages/RegisterPage'
+import { ResetPasswordPage } from '@/pages/ResetPasswordPage'
+
+/**
+ * The route tree.
+ *
+ * Two branches: anonymous-only pages (a signed-in user is bounced out of them) and
+ * protected pages. Module routes name the permission they need, so the gate is declared
+ * next to the route rather than checked inside each page — the page cannot forget.
+ */
+export function App() {
+  return (
+    <Routes>
+      <Route element={<AnonymousOnlyRoute />}>
+        <Route element={<AuthLayout />}>
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/register" element={<RegisterPage />} />
+          <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+          <Route path="/reset-password" element={<ResetPasswordPage />} />
+        </Route>
+      </Route>
+
+      <Route element={<ProtectedRoute />}>
+        <Route element={<AppLayout />}>
+          <Route index element={<OverviewPage />} />
+
+          <Route element={<ProtectedRoute anyOf={[Permissions.assets.read]} />}>
+            <Route path="/assets" element={<PlaceholderPage title="Assets" sprint="Sprint 2" />} />
+          </Route>
+
+          <Route element={<ProtectedRoute anyOf={[Permissions.maintenance.read]} />}>
+            <Route path="/maintenance" element={<PlaceholderPage title="Maintenance" sprint="Sprint 3" />} />
+          </Route>
+
+          <Route element={<ProtectedRoute anyOf={[Permissions.vendors.read]} />}>
+            <Route path="/vendors" element={<PlaceholderPage title="Vendors" sprint="Sprint 4" />} />
+          </Route>
+
+          <Route element={<ProtectedRoute anyOf={[Permissions.helpdesk.read]} />}>
+            <Route path="/helpdesk" element={<PlaceholderPage title="Helpdesk" sprint="Sprint 5" />} />
+          </Route>
+
+          <Route element={<ProtectedRoute anyOf={[Permissions.compliance.read]} />}>
+            <Route path="/compliance" element={<PlaceholderPage title="Compliance" sprint="Sprint 6" />} />
+          </Route>
+
+          <Route element={<ProtectedRoute anyOf={[Permissions.space.read]} />}>
+            <Route path="/space" element={<PlaceholderPage title="Space utilisation" sprint="Sprint 7" />} />
+          </Route>
+
+          <Route element={<ProtectedRoute anyOf={[Permissions.users.read]} />}>
+            <Route path="/admin/users" element={<PlaceholderPage title="Users" sprint="Sprint 2" />} />
+          </Route>
+
+          <Route element={<ProtectedRoute anyOf={[Permissions.roles.read]} />}>
+            <Route path="/admin/roles" element={<PlaceholderPage title="Roles and permissions" sprint="Sprint 2" />} />
+          </Route>
+        </Route>
+      </Route>
+
+      <Route path="*" element={<NotFoundPage />} />
+    </Routes>
+  )
+}
