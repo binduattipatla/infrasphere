@@ -1,0 +1,176 @@
+### InfraSphere API — scratchpad for the REST Client extension (humao.rest-client)
+#
+# Open this file in VS Code and click "Send Request" above any block. Variables carry
+# between requests, so sign in once and every authenticated call below just works.
+#
+# Requires the API running: F5, or `dotnet run` in src/InfraSphere.Api.
+
+@host = http://localhost:5080/api/v1
+@adminEmail = admin@infrasphere.local
+@adminPassword = ChangeMe!Locally2026
+
+###
+# @name login
+POST {{host}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{adminEmail}}",
+  "password": "{{adminPassword}}"
+}
+
+### Captured from the response above.
+@accessToken = {{login.response.body.accessToken}}
+@refreshToken = {{login.response.body.refreshToken}}
+
+###
+# Who am I, and what can I do? The permissions array is the RBAC resolution.
+GET {{host}}/auth/me
+Authorization: Bearer {{accessToken}}
+
+###
+# Rotates the refresh token — the one you sent is dead afterwards.
+# @name refresh
+POST {{host}}/auth/refresh
+Content-Type: application/json
+
+{
+  "refreshToken": "{{refreshToken}}"
+}
+
+###
+# Send the OLD refresh token again after the call above and this is what reuse
+# detection looks like: 401 auth.refresh_token_revoked, and every session ends.
+POST {{host}}/auth/refresh
+Content-Type: application/json
+
+{
+  "refreshToken": "{{refreshToken}}"
+}
+
+###
+# Deliberately wrong password. Note the response is identical to the unknown-account
+# case below — same code, same wording, comparable latency.
+POST {{host}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{adminEmail}}",
+  "password": "definitely-not-the-password"
+}
+
+###
+POST {{host}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "nobody-at-all@infrasphere.local",
+  "password": "definitely-not-the-password"
+}
+
+###
+# Registration. Fails the password policy on purpose — the response lists every
+# broken rule at once rather than one at a time.
+POST {{host}}/auth/register
+Content-Type: application/json
+
+{
+  "email": "dana.reyes@infrasphere.local",
+  "password": "password123",
+  "confirmPassword": "password123",
+  "firstName": "Dana",
+  "lastName": "Reyes"
+}
+
+###
+# The same registration with an acceptable password.
+POST {{host}}/auth/register
+Content-Type: application/json
+
+{
+  "email": "dana.reyes@infrasphere.local",
+  "password": "Harbour-Kestrel-7!",
+  "confirmPassword": "Harbour-Kestrel-7!",
+  "firstName": "Dana",
+  "lastName": "Reyes",
+  "jobTitle": "Maintenance Technician"
+}
+
+###
+# Always the same message, registered or not. Watch the API's console output for the
+# reset link — ConsoleEmailSender logs it instead of sending mail.
+POST {{host}}/auth/forgot-password
+Content-Type: application/json
+
+{
+  "email": "dana.reyes@infrasphere.local"
+}
+
+###
+# Paste the token from that log line.
+POST {{host}}/auth/reset-password
+Content-Type: application/json
+
+{
+  "token": "PASTE_THE_TOKEN_FROM_THE_API_CONSOLE",
+  "newPassword": "Lantern-Quarry-4?",
+  "confirmPassword": "Lantern-Quarry-4?"
+}
+
+###
+GET {{host}}/users?page=1&pageSize=25&sortBy=name
+Authorization: Bearer {{accessToken}}
+
+###
+GET {{host}}/users?search=dana&status=Active
+Authorization: Bearer {{accessToken}}
+
+###
+GET {{host}}/roles
+Authorization: Bearer {{accessToken}}
+
+###
+# The whole permission catalogue, grouped by module.
+GET {{host}}/roles/permissions
+Authorization: Bearer {{accessToken}}
+
+###
+# Sign in as the technician you registered above, then try this with THAT token:
+# it should come back 403, because Technician does not hold users.read.
+GET {{host}}/users
+Authorization: Bearer {{accessToken}}
+
+###
+# The guard that stops you locking everyone out. Put the admin's own id in the path
+# and this is 403 user.cannot_modify_self; with the last admin as the target and a
+# different actor, 403 user.last_administrator.
+PUT {{host}}/users/00000000-0000-0000-0000-000000000000/roles
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "roles": ["Technician"]
+}
+
+###
+# The error contract. No token: 401 auth.unauthenticated, as a problem document, with the
+# correlation id you sent echoed in the X-Correlation-ID header and as traceId in the body.
+GET {{host}}/users
+X-Correlation-ID: trying-the-error-contract
+
+###
+# Validation. Every broken field at once, keyed by the name you sent.
+POST {{host}}/auth/register
+Content-Type: application/json
+
+{
+  "email": "not-an-address",
+  "password": "short",
+  "confirmPassword": "different"
+}
+
+###
+GET http://localhost:5080/health/ready
+
+###
+GET http://localhost:5080/health/live
