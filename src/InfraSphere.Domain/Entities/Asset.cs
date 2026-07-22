@@ -20,6 +20,18 @@ public class Asset : AuditableEntity
 {
     public const string AlreadyRetiredCode = "asset.already_retired";
     public const string AlreadyDisposedCode = "asset.already_disposed";
+    public const string InvalidStatusTransitionCode = "asset.invalid_status_transition";
+
+    /// <summary>
+    /// The statuses an asset moves between while it is in use. Retirement and disposal
+    /// have their own methods, and their own permission.
+    /// </summary>
+    public static IReadOnlySet<AssetStatus> OperationalStatuses { get; } = new HashSet<AssetStatus>
+    {
+        AssetStatus.InService,
+        AssetStatus.UnderMaintenance,
+        AssetStatus.OutOfService
+    };
 
     public Guid Id { get; set; }
 
@@ -102,6 +114,47 @@ public class Asset : AuditableEntity
 
     /// <summary>Whether new work may be raised against the asset.</summary>
     public bool CanBeMaintained => !IsRetired;
+
+    /// <summary>
+    /// Whether <see cref="ChangeStatus"/> would accept <paramref name="target"/>.
+    /// </summary>
+    /// <remarks>
+    /// A planned asset may enter any operational status; an operational one may move to
+    /// any other operational status. Nothing goes back to <see cref="AssetStatus.Planned"/>,
+    /// and nothing leaves retirement: a retired asset that comes back is a new
+    /// registration, because its history up to retirement is evidence and must not be
+    /// blurred into a second life.
+    /// </remarks>
+    public bool CanChangeStatusTo(AssetStatus target) =>
+        !IsRetired && target != Status && OperationalStatuses.Contains(target);
+
+    /// <summary>
+    /// Moves the asset between operational statuses. Leaving <see cref="AssetStatus.Planned"/>
+    /// for the first time commissions it, and records today as the commissioning date
+    /// unless one is already set.
+    /// </summary>
+    /// <returns>True when this change commissioned the asset.</returns>
+    /// <exception cref="DomainException">The transition is not allowed.</exception>
+    public bool ChangeStatus(AssetStatus target, DateOnly today)
+    {
+        if (!CanChangeStatusTo(target))
+        {
+            throw new DomainException(
+                InvalidStatusTransitionCode,
+                $"An asset that is {Status} cannot be changed to {target}.");
+        }
+
+        var commissioning = Status == AssetStatus.Planned;
+
+        Status = target;
+
+        if (commissioning)
+        {
+            CommissionedOn ??= today;
+        }
+
+        return commissioning;
+    }
 
     /// <summary>
     /// Takes the asset out of service for good. It stays on the estate and in every report

@@ -29,4 +29,15 @@ public static class AuditEvents
     public const string RoleUpdated = "admin.role.updated";
     public const string RoleDeleted = "admin.role.deleted";
     public const string RolePermissionsChanged = "admin.role.permissions_changed";
+
+    public const string SiteCreated = "admin.site.created";
+    public const string SiteUpdated = "admin.site.updated";
+
+    // Asset history proper lives in asset_lifecycle_events. These are the subset that
+    // security review cares about: a transfer changes who can see an asset, and a
+    // retirement or disposal takes it off the books.
+    public const string AssetRegistered = "assets.asset.registered";
+    public const string AssetTransferred = "assets.asset.transferred";
+    public const string AssetRetired = "assets.asset.retired";
+    public const string AssetDisposed = "assets.asset.disposed";
 }

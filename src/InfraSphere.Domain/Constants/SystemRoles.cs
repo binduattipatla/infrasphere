@@ -54,6 +54,7 @@ public static class SystemRoles
                 Permissions.Assets.Update,
                 Permissions.Assets.Retire,
                 Permissions.Assets.Transfer,
+                Permissions.Assets.ManageCategories,
                 Permissions.Maintenance.Read,
                 Permissions.Maintenance.Create,
                 Permissions.Maintenance.Assign,

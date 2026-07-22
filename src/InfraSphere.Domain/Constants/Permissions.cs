@@ -65,6 +65,12 @@ public static class Permissions
         public const string Update = "assets.update";
         public const string Retire = "assets.retire";
         public const string Transfer = "assets.transfer";
+
+        /// <summary>
+        /// The classification tree is estate-wide, so editing it is not tied to any one
+        /// site's assets and is kept apart from <see cref="Update"/>.
+        /// </summary>
+        public const string ManageCategories = "assets.manage_categories";
     }
 
     public static class Maintenance
@@ -129,6 +135,7 @@ public static class Permissions
         new(Assets.Update,             Modules.Assets,      "Edit asset records"),
         new(Assets.Retire,             Modules.Assets,      "Retire or dispose of an asset"),
         new(Assets.Transfer,           Modules.Assets,      "Move an asset between sites or locations"),
+        new(Assets.ManageCategories,   Modules.Assets,      "Create and edit asset categories"),
 
         new(Maintenance.Read,          Modules.Maintenance, "View work orders and maintenance plans"),
         new(Maintenance.Create,        Modules.Maintenance, "Raise work orders"),
