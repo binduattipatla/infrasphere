@@ -35,10 +35,41 @@ public static class ErrorCodes
     public const string UnknownPermission = "validation.unknown_permission";
     public const string RoleNameAlreadyInUse = "validation.role_name_already_in_use";
 
+    public const string SiteCodeAlreadyInUse = "validation.site_code_already_in_use";
+    public const string InvalidTimezone = "validation.invalid_timezone";
+    public const string AssetTagAlreadyInUse = "validation.asset_tag_already_in_use";
+    public const string BarcodeAlreadyInUse = "validation.barcode_already_in_use";
+    public const string CategoryCodeAlreadyInUse = "validation.category_code_already_in_use";
+    public const string LocationCodeAlreadyInUse = "validation.location_code_already_in_use";
+    public const string CurrencyRequired = "validation.currency_required";
+    public const string PathTooLong = "validation.path_too_long";
+
     // Resources
     public const string UserNotFound = "user.not_found";
     public const string RoleNotFound = "role.not_found";
     public const string SiteNotFound = "site.not_found";
+    public const string LocationNotFound = "site.location_not_found";
+    public const string AssetNotFound = "asset.not_found";
+    public const string CategoryNotFound = "asset.category_not_found";
+
+    // Asset rules
+    /// <summary>
+    /// The caller holds the permission but not for this site. Reads of an asset outside
+    /// the caller's scope answer <see cref="AssetNotFound"/> instead, so scope does not
+    /// reveal what exists elsewhere; this code is for a write that names a site.
+    /// </summary>
+    public const string SiteOutOfScope = "site.out_of_scope";
+    public const string SiteInactive = "site.inactive";
+    public const string LocationInactive = "site.location_inactive";
+    public const string CategoryInactive = "asset.category_inactive";
+    public const string LocationInOtherSite = "asset.location_in_other_site";
+    public const string InvalidParentAsset = "asset.invalid_parent";
+    public const string AssetIsRetired = "asset.retired";
+    public const string HasActiveComponents = "asset.has_active_components";
+    public const string NoChange = "asset.no_change";
+    public const string InvalidStatusTransition = Domain.Entities.Asset.InvalidStatusTransitionCode;
+    public const string AssetAlreadyRetired = Domain.Entities.Asset.AlreadyRetiredCode;
+    public const string AssetAlreadyDisposed = Domain.Entities.Asset.AlreadyDisposedCode;
 
     // Rules
     public const string SystemRoleImmutable = "role.system_role_immutable";

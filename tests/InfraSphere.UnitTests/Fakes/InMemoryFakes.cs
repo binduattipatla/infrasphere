@@ -361,6 +361,26 @@ public sealed class FakeSiteRepository : ISiteRepository
 
     public Task<IReadOnlyList<Site>> ListActiveAsync(CancellationToken cancellationToken = default) =>
         Task.FromResult<IReadOnlyList<Site>>(_store.Sites.Where(s => s.IsActive).ToList());
+
+    public Task<IReadOnlyList<Site>> ListAllAsync(CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<Site>>(_store.Sites.OrderBy(s => s.Code).ToList());
+
+    public Task<IReadOnlyList<Guid>> ListSiteIdsForUserAsync(Guid userId, CancellationToken cancellationToken = default)
+    {
+        var user = _store.Users.FirstOrDefault(candidate => candidate.Id == userId);
+        var siteIds = user?.UserSites.Select(userSite => userSite.SiteId).ToHashSet() ?? new HashSet<Guid>();
+        if (user?.PrimarySiteId is Guid primarySiteId)
+        {
+            siteIds.Add(primarySiteId);
+        }
+
+        return Task.FromResult<IReadOnlyList<Guid>>(siteIds.ToList());
+    }
+
+    public Task<bool> CodeExistsAsync(string code, CancellationToken cancellationToken = default) =>
+        Task.FromResult(_store.Sites.Any(site => site.Code == code));
+
+    public void Add(Site site) => _store.Sites.Add(site);
 }
 
 public sealed class FakeRefreshTokenRepository : IRefreshTokenRepository

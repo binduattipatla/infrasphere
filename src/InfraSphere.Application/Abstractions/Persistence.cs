@@ -107,6 +107,16 @@ public interface ISiteRepository
     Task<IReadOnlyList<Site>> FindByIdsAsync(IEnumerable<Guid> ids, CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<Site>> ListActiveAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>Every site, active or not, ordered by code. Sites number in the tens, so this is not paged.</summary>
+    Task<IReadOnlyList<Site>> ListAllAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>The user's primary site plus every site assigned through <c>user_sites</c>.</summary>
+    Task<IReadOnlyList<Guid>> ListSiteIdsForUserAsync(Guid userId, CancellationToken cancellationToken = default);
+
+    Task<bool> CodeExistsAsync(string code, CancellationToken cancellationToken = default);
+
+    void Add(Site site);
 }
 
 public interface IRefreshTokenRepository

@@ -81,6 +81,21 @@ public sealed class Result<T> : Result
 
     public static Result<T> Success(T value) => new(value, ResultStatus.Success, null, null, null);
 
+    /// <summary>
+    /// Carries a failure across to a result of a different payload type, keeping its
+    /// status, code, message and field errors — a not-found stays a not-found.
+    /// </summary>
+    /// <exception cref="ArgumentException"><paramref name="failure"/> succeeded.</exception>
+    public static Result<T> FailureFrom(Result failure)
+    {
+        if (failure.Succeeded)
+        {
+            throw new ArgumentException("Only a failed result can be carried across.", nameof(failure));
+        }
+
+        return new(default, failure.Status, failure.Code, failure.Message, failure.Errors);
+    }
+
     public static new Result<T> Invalid(string code, string message, IReadOnlyDictionary<string, string[]>? errors = null)
         => new(default, ResultStatus.ValidationFailed, code, message, errors);
 

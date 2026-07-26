@@ -106,6 +106,9 @@ public static class DependencyInjection
         services.AddScoped<ISiteRepository, SiteRepository>();
         services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
         services.AddScoped<IPasswordResetTokenRepository, PasswordResetTokenRepository>();
+        services.AddScoped<IAssetCategoryRepository, AssetCategoryRepository>();
+        services.AddScoped<ILocationRepository, LocationRepository>();
+        services.AddScoped<IAssetRepository, AssetRepository>();
         services.AddScoped<DatabaseSeeder>();
 
         return services;
@@ -130,6 +133,14 @@ public static class DependencyInjection
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IUserService, UserService>();
         services.AddScoped<IRoleService, RoleService>();
+
+        // Scoped so the caller's site assignments are read once per request and shared by
+        // every service that request touches.
+        services.AddScoped<ISiteScopeProvider, SiteScopeProvider>();
+        services.AddScoped<ISiteService, SiteService>();
+        services.AddScoped<IAssetCategoryService, AssetCategoryService>();
+        services.AddScoped<ILocationService, LocationService>();
+        services.AddScoped<IAssetService, AssetService>();
 
         return services;
     }

@@ -31,7 +31,11 @@ public sealed class SeedOptions
 
     public string AdministratorLastName { get; set; } = "Administrator";
 
-    /// <summary>Creates a sample site and a user per role. Development convenience only.</summary>
+    /// <summary>
+    /// Creates a sample site with a small location tree and a starter category tree, so a
+    /// fresh development database has somewhere to register assets. Development
+    /// convenience only; does nothing once any site exists.
+    /// </summary>
     public bool SeedDemoData { get; set; }
 }
 
@@ -79,6 +83,11 @@ public sealed class DatabaseSeeder
         await SeedPermissionsAsync(cancellationToken);
         await SeedRolesAsync(cancellationToken);
         await SeedAdministratorAsync(cancellationToken);
+
+        if (_options.SeedDemoData)
+        {
+            await SeedDemoDataAsync(cancellationToken);
+        }
     }
 
     private async Task SeedPermissionsAsync(CancellationToken cancellationToken)
@@ -230,5 +239,87 @@ public sealed class DatabaseSeeder
         _logger.LogWarning(
             "Seeded bootstrap administrator {Email}. Sign in and change this password now — the configured value should then be removed.",
             email);
+    }
+    /// <summary>
+    /// A sample site, a building with two floors and a plant room, and a starter category
+    /// tree. Skipped entirely once any site or category exists, so it never mixes sample
+    /// data into an estate someone has started configuring.
+    /// </summary>
+    private async Task SeedDemoDataAsync(CancellationToken cancellationToken)
+    {
+        if (await _db.Sites.AnyAsync(cancellationToken) || await _db.AssetCategories.AnyAsync(cancellationToken))
+        {
+            return;
+        }
+
+        var site = new Site
+        {
+            Id = Guid.NewGuid(),
+            Code = "PHX-01",
+            Name = "Phoenix Campus",
+            AddressLine1 = "100 Sample Way",
+            City = "Phoenix",
+            State = "AZ",
+            Country = "United States",
+            TimezoneId = "America/Phoenix",
+            IsActive = true
+        };
+
+        _db.Sites.Add(site);
+
+        Location AddLocation(Location? parent, LocationType type, string code, string name)
+        {
+            var location = new Location
+            {
+                Id = Guid.NewGuid(),
+                SiteId = site.Id,
+                ParentLocationId = parent?.Id,
+                Type = type,
+                Code = code,
+                Name = name,
+                Path = Location.BuildPath(parent, code),
+                Depth = parent is null ? 0 : parent.Depth + 1,
+                IsActive = true
+            };
+
+            _db.Locations.Add(location);
+            return location;
+        }
+
+        var building = AddLocation(null, LocationType.Building, "B1", "Building 1");
+        AddLocation(building, LocationType.Floor, "B1-01", "Ground floor");
+        AddLocation(building, LocationType.Floor, "B1-02", "First floor");
+        AddLocation(building, LocationType.Room, "B1-PLANT", "Plant room");
+
+        AssetCategory AddCategory(AssetCategory? parent, string code, string name, AssetCriticality? criticality = null, int? lifeMonths = null)
+        {
+            var category = new AssetCategory
+            {
+                Id = Guid.NewGuid(),
+                ParentCategoryId = parent?.Id,
+                Code = code,
+                Name = name,
+                Path = AssetCategory.BuildPath(parent, code),
+                Depth = parent is null ? 0 : parent.Depth + 1,
+                DefaultCriticality = criticality,
+                ExpectedLifeMonths = lifeMonths,
+                IsActive = true
+            };
+
+            _db.AssetCategories.Add(category);
+            return category;
+        }
+
+        var hvac = AddCategory(null, "HVAC", "HVAC", AssetCriticality.High);
+        AddCategory(hvac, "CHILLER", "Chillers", AssetCriticality.High, 240);
+        AddCategory(hvac, "AHU", "Air handling units", AssetCriticality.Medium, 180);
+        var electrical = AddCategory(null, "ELEC", "Electrical", AssetCriticality.High);
+        AddCategory(electrical, "GENSET", "Generators", AssetCriticality.Critical, 300);
+        AddCategory(null, "FIRE", "Fire systems", AssetCriticality.Critical, 180);
+        AddCategory(null, "LIFT", "Lifts and escalators", AssetCriticality.Critical, 300);
+
+        await _db.SaveChangesAsync(cancellationToken);
+
+        _logger.LogInformation("Seeded demo data: site {SiteCode} with sample locations and asset categories.", site.Code);
     }
 }

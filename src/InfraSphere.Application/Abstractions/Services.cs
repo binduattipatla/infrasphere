@@ -1,6 +1,8 @@
 using InfraSphere.Application.Common;
+using InfraSphere.Application.DTOs.Assets;
 using InfraSphere.Application.DTOs.Auth;
 using InfraSphere.Application.DTOs.Roles;
+using InfraSphere.Application.DTOs.Sites;
 using InfraSphere.Application.DTOs.Users;
 
 namespace InfraSphere.Application.Abstractions;
@@ -69,4 +71,68 @@ public interface IRoleService
     Task<Result> DeleteAsync(Guid id, CancellationToken cancellationToken = default);
 
     Task<Result<IReadOnlyList<PermissionModuleResponse>>> ListPermissionsAsync(CancellationToken cancellationToken = default);
+}
+
+/// <summary>Resolves the sites the current caller may act on. One lookup per request.</summary>
+public interface ISiteScopeProvider
+{
+    Task<SiteScope> GetCurrentAsync(CancellationToken cancellationToken = default);
+}
+
+public interface ISiteService
+{
+    /// <summary>Every site, for administration.</summary>
+    Task<Result<IReadOnlyList<SiteResponse>>> ListAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>The active sites in the caller's scope — what a site picker offers.</summary>
+    Task<Result<IReadOnlyList<SiteResponse>>> ListAccessibleAsync(CancellationToken cancellationToken = default);
+
+    Task<Result<SiteResponse>> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
+
+    Task<Result<SiteResponse>> CreateAsync(CreateSiteRequest request, CancellationToken cancellationToken = default);
+
+    Task<Result<SiteResponse>> UpdateAsync(Guid id, UpdateSiteRequest request, CancellationToken cancellationToken = default);
+}
+
+public interface IAssetCategoryService
+{
+    Task<Result<IReadOnlyList<AssetCategoryResponse>>> ListAsync(bool includeInactive, CancellationToken cancellationToken = default);
+
+    Task<Result<AssetCategoryResponse>> CreateAsync(CreateAssetCategoryRequest request, CancellationToken cancellationToken = default);
+
+    Task<Result<AssetCategoryResponse>> UpdateAsync(Guid id, UpdateAssetCategoryRequest request, CancellationToken cancellationToken = default);
+}
+
+public interface ILocationService
+{
+    Task<Result<IReadOnlyList<LocationResponse>>> ListAsync(Guid siteId, bool includeInactive, CancellationToken cancellationToken = default);
+
+    Task<Result<LocationResponse>> CreateAsync(Guid siteId, CreateLocationRequest request, CancellationToken cancellationToken = default);
+
+    Task<Result<LocationResponse>> UpdateAsync(Guid siteId, Guid id, UpdateLocationRequest request, CancellationToken cancellationToken = default);
+}
+
+/// <summary>
+/// The asset register. Every method applies the caller's site scope: an asset outside it
+/// is reported as not found.
+/// </summary>
+public interface IAssetService
+{
+    Task<Result<PagedResult<AssetSummaryResponse>>> SearchAsync(AssetSearchQuery query, CancellationToken cancellationToken = default);
+
+    Task<Result<AssetDetailResponse>> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
+
+    Task<Result<IReadOnlyList<AssetLifecycleEventResponse>>> GetHistoryAsync(Guid id, CancellationToken cancellationToken = default);
+
+    Task<Result<AssetDetailResponse>> CreateAsync(CreateAssetRequest request, CancellationToken cancellationToken = default);
+
+    Task<Result<AssetDetailResponse>> UpdateAsync(Guid id, UpdateAssetRequest request, CancellationToken cancellationToken = default);
+
+    Task<Result<AssetDetailResponse>> ChangeStatusAsync(Guid id, ChangeAssetStatusRequest request, CancellationToken cancellationToken = default);
+
+    Task<Result<AssetDetailResponse>> MoveAsync(Guid id, MoveAssetRequest request, CancellationToken cancellationToken = default);
+
+    Task<Result<AssetDetailResponse>> RetireAsync(Guid id, RetireAssetRequest request, CancellationToken cancellationToken = default);
+
+    Task<Result<AssetDetailResponse>> DisposeAsync(Guid id, RetireAssetRequest request, CancellationToken cancellationToken = default);
 }

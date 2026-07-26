@@ -142,6 +142,31 @@ public sealed class SiteRepository : ISiteRepository
             .Where(s => s.IsActive)
             .OrderBy(s => s.Code)
             .ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<Site>> ListAllAsync(CancellationToken cancellationToken = default) =>
+        await _db.Sites
+            .AsNoTracking()
+            .OrderBy(s => s.Code)
+            .ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<Guid>> ListSiteIdsForUserAsync(Guid userId, CancellationToken cancellationToken = default)
+    {
+        var primarySiteIds = _db.Users
+            .Where(user => user.Id == userId && user.PrimarySiteId.HasValue)
+            .Select(user => user.PrimarySiteId!.Value);
+        var assignedSiteIds = _db.UserSites
+            .Where(userSite => userSite.UserId == userId)
+            .Select(userSite => userSite.SiteId);
+
+        return await primarySiteIds
+            .Union(assignedSiteIds)
+            .ToListAsync(cancellationToken);
+    }
+
+    public Task<bool> CodeExistsAsync(string code, CancellationToken cancellationToken = default) =>
+        _db.Sites.AnyAsync(site => site.Code == code, cancellationToken);
+
+    public void Add(Site site) => _db.Sites.Add(site);
 }
 
 public sealed class RefreshTokenRepository : IRefreshTokenRepository
