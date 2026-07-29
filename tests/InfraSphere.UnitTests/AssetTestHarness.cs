@@ -1,0 +1,176 @@
+using InfraSphere.Application.Services;
+using InfraSphere.Domain.Constants;
+using InfraSphere.Domain.Entities;
+using InfraSphere.Domain.Enums;
+using InfraSphere.UnitTests.Fakes;
+
+namespace InfraSphere.UnitTests;
+
+/// <summary>
+/// Wires the site, category, location and asset services over the in-memory fakes, with
+/// the real <see cref="SiteScopeProvider"/> deciding what the caller can see.
+/// </summary>
+/// <remarks>
+/// Services are built fresh on every access, because the scope provider remembers its
+/// answer for the life of a request: a test that switches identity mid-way is two
+/// requests, and should get two scopes.
+/// </remarks>
+public sealed class AssetTestHarness
+{
+    /// <summary>Everything the Assets module and site administration need, without global scope.</summary>
+    private static readonly string[] AssetPermissions =
+    {
+        Permissions.Assets.Read,
+        Permissions.Assets.Create,
+        Permissions.Assets.Update,
+        Permissions.Assets.Retire,
+        Permissions.Assets.Transfer,
+        Permissions.Assets.ManageCategories,
+        Permissions.Sites.Read,
+        Permissions.Sites.Manage
+    };
+
+    public AssetTestHarness()
+    {
+        Store = new FakeStore().SeedCatalogue();
+        AssetStore = new FakeAssetStore(Store);
+    }
+
+    public FakeStore Store { get; }
+
+    public FakeAssetStore AssetStore { get; }
+
+    public FakeClock Clock { get; } = new();
+
+    public FakeCurrentUser CurrentUser { get; } = new();
+
+    public AssetService Assets => new(
+        new FakeAssetRepository(AssetStore),
+        new FakeAssetCategoryRepository(AssetStore),
+        new FakeLocationRepository(AssetStore),
+        new FakeSiteRepository(Store),
+        Scope(),
+        new FakeUnitOfWork(Store),
+        Clock,
+        new FakeAuditLogger(Store),
+        CurrentUser);
+
+    public AssetCategoryService Categories => new(new FakeAssetCategoryRepository(AssetStore), new FakeUnitOfWork(Store));
+
+    public LocationService Locations => new(
+        new FakeLocationRepository(AssetStore),
+        new FakeSiteRepository(Store),
+        Scope(),
+        new FakeUnitOfWork(Store));
+
+    public SiteService Sites => new(new FakeSiteRepository(Store), Scope(), new FakeUnitOfWork(Store), new FakeAuditLogger(Store), CurrentUser);
+
+    public SiteScopeProvider Scope() => new(CurrentUser, new FakeSiteRepository(Store));
+
+    public IEnumerable<AssetLifecycleEvent> EventsFor(Asset asset) => AssetStore.Events.Where(e => e.AssetId == asset.Id);
+
+    public bool Audited(string eventType) => Store.AuditEntries.Any(e => e.EventType == eventType);
+
+    // -----------------------------------------------------------------
+    // Identity
+    // -----------------------------------------------------------------
+
+    /// <summary>Acts as someone holding every asset permission, scoped to <paramref name="sites"/>.</summary>
+    public User ActingAt(params Site[] sites)
+    {
+        var user = Store.AddUser($"user{Store.Users.Count}@infrasphere.io", "unused");
+        user.PrimarySiteId = sites.FirstOrDefault()?.Id;
+
+        foreach (var site in sites.Skip(1))
+        {
+            user.UserSites.Add(new UserSite { UserId = user.Id, SiteId = site.Id, User = user, Site = site });
+        }
+
+        CurrentUser.UserId = user.Id;
+        CurrentUser.Email = user.Email;
+        CurrentUser.Permissions = AssetPermissions;
+        return user;
+    }
+
+    /// <summary>Acts as someone holding every asset permission and <c>platform.global_scope</c>.</summary>
+    public User ActingGlobally()
+    {
+        var user = ActingAt();
+        CurrentUser.Permissions = AssetPermissions.Append(Permissions.Platform.GlobalScope).ToArray();
+        return user;
+    }
+
+    // -----------------------------------------------------------------
+    // Data
+    // -----------------------------------------------------------------
+
+    public Site GivenSite(string code, bool isActive = true)
+    {
+        var site = new Site { Id = Guid.NewGuid(), Code = code, Name = $"{code} campus", TimezoneId = "UTC", IsActive = isActive };
+        Store.Sites.Add(site);
+        return site;
+    }
+
+    public AssetCategory GivenCategory(string code, AssetCategory? parent = null, AssetCriticality? defaultCriticality = null, bool isActive = true)
+    {
+        var category = new AssetCategory
+        {
+            Id = Guid.NewGuid(),
+            ParentCategoryId = parent?.Id,
+            Code = code,
+            Name = code,
+            Path = AssetCategory.BuildPath(parent, code),
+            Depth = parent is null ? 0 : parent.Depth + 1,
+            DefaultCriticality = defaultCriticality,
+            IsActive = isActive
+        };
+
+        AssetStore.Categories.Add(category);
+        return category;
+    }
+
+    public Location GivenLocation(Site site, string code, Location? parent = null, bool isActive = true)
+    {
+        var location = new Location
+        {
+            Id = Guid.NewGuid(),
+            SiteId = site.Id,
+            ParentLocationId = parent?.Id,
+            Type = parent is null ? LocationType.Building : LocationType.Room,
+            Code = code,
+            Name = code,
+            Path = Location.BuildPath(parent, code),
+            Depth = parent is null ? 0 : parent.Depth + 1,
+            IsActive = isActive
+        };
+
+        AssetStore.Locations.Add(location);
+        return location;
+    }
+
+    public Asset GivenAsset(
+        Site site,
+        AssetCategory category,
+        string tag,
+        AssetStatus status = AssetStatus.InService,
+        Location? location = null,
+        Asset? parent = null)
+    {
+        var asset = new Asset
+        {
+            Id = Guid.NewGuid(),
+            AssetTag = tag,
+            Name = tag,
+            SiteId = site.Id,
+            CategoryId = category.Id,
+            LocationId = location?.Id,
+            ParentAssetId = parent?.Id,
+            Status = status,
+            RetiredAtUtc = status is AssetStatus.Retired or AssetStatus.Disposed ? Clock.UtcNow : null,
+            DisposedAtUtc = status is AssetStatus.Disposed ? Clock.UtcNow : null
+        };
+
+        AssetStore.Assets.Add(asset);
+        return asset;
+    }
+}
