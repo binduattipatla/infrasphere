@@ -30,6 +30,8 @@
   --success-subtle: #e7f4ec;
   --info: #1b4f87;
   --info-subtle: #e8f0f9;
+  --warning: #8a5300;
+  --warning-subtle: #fdf3e1;
 
   --radius: 8px;
   --radius-lg: 12px;
@@ -68,6 +70,8 @@
     --success-subtle: #14291d;
     --info: #8ab6e8;
     --info-subtle: #16232f;
+    --warning: #f0c070;
+    --warning-subtle: #2f2414;
 
     --shadow: 0 1px 2px rgb(0 0 0 / 30%), 0 4px 16px rgb(0 0 0 / 25%);
   }
@@ -286,7 +290,7 @@ code {
 
 .app-main {
   width: 100%;
-  max-width: 1100px;
+  max-width: 1280px;
   margin: 0 auto;
   padding: var(--space-6) var(--space-5);
 }
@@ -571,5 +575,327 @@ code {
 @media (prefers-reduced-motion: reduce) {
   .spinner {
     animation-duration: 3s;
+  }
+}
+
+/* -------------------------------------------------------- Module pages
+   Sprint 2: the asset register and administration screens. Everything
+   below is scoped to the signed-in shell, so the sign-in pages keep their
+   full-width buttons.
+   --------------------------------------------------------------------- */
+
+.app-main .button--primary {
+  width: auto;
+}
+
+.button--danger {
+  color: var(--danger);
+  background: transparent;
+  border-color: var(--danger);
+}
+
+.button--danger:hover:not(:disabled) {
+  color: var(--text-inverse);
+  background: var(--danger);
+}
+
+.button-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}
+
+.page-header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  align-items: flex-end;
+  justify-content: space-between;
+}
+
+.page-header__title {
+  margin: 0 0 var(--space-1);
+  font-size: 26px;
+}
+
+.page-header__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.card--flush {
+  padding: 0;
+  overflow: hidden;
+}
+
+.card__body {
+  padding: var(--space-4) var(--space-5);
+}
+
+.card__body--row {
+  display: flex;
+  gap: var(--space-4);
+  align-items: center;
+  justify-content: space-between;
+}
+
+.card--flush > .card__body--row {
+  padding: var(--space-4) var(--space-5);
+}
+
+.card--accent {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent), var(--shadow);
+}
+
+.card--danger {
+  border-color: var(--danger);
+  box-shadow: 0 0 0 1px var(--danger), var(--shadow);
+}
+
+.section-label {
+  margin: var(--space-5) 0 var(--space-3);
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+}
+
+.section-label:first-child {
+  margin-top: 0;
+}
+
+.form-narrow {
+  max-width: 520px;
+}
+
+.inline-form {
+  padding: var(--space-3) 0;
+}
+
+.prose {
+  white-space: pre-wrap;
+  margin: var(--space-4) 0 0;
+}
+
+.mono {
+  font-family: var(--font-mono);
+}
+
+.plain-list {
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.plain-list li + li {
+  margin-top: var(--space-2);
+}
+
+.tag-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Filters */
+
+.filter-bar {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 0 var(--space-3);
+  align-items: end;
+}
+
+.filter-bar__toggles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: center;
+  margin-bottom: var(--space-4);
+}
+
+/* Checkboxes */
+
+.checkbox {
+  display: flex;
+  gap: var(--space-2);
+  align-items: flex-start;
+  cursor: pointer;
+}
+
+.checkbox input {
+  margin-top: 3px;
+  accent-color: var(--accent);
+}
+
+.checkbox__hint {
+  display: block;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.checkbox-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+.fieldset {
+  margin: 0 0 var(--space-4);
+  padding: 0;
+  border: 0;
+}
+
+.permission-group.fieldset > .checkbox {
+  margin-top: var(--space-2);
+}
+
+/* Badges */
+
+.badge {
+  display: inline-block;
+  padding: 2px 8px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+  border-radius: 999px;
+  color: var(--text-muted);
+  background: var(--surface-sunken);
+  border: 1px solid var(--border);
+}
+
+.badge--success {
+  color: var(--success);
+  background: var(--success-subtle);
+  border-color: transparent;
+}
+
+.badge--warning {
+  color: var(--warning);
+  background: var(--warning-subtle);
+  border-color: transparent;
+}
+
+.badge--danger {
+  color: var(--danger);
+  background: var(--danger-subtle);
+  border-color: transparent;
+}
+
+.badge--info {
+  color: var(--info);
+  background: var(--info-subtle);
+  border-color: transparent;
+}
+
+.badge-row {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+/* Tables */
+
+.table-wrap {
+  overflow-x: auto;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.table th,
+.table td {
+  padding: var(--space-3);
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--border);
+}
+
+.table th {
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+  background: var(--surface-sunken);
+}
+
+.table th:first-child,
+.table td:first-child {
+  padding-left: var(--space-5);
+}
+
+.table tbody tr:hover {
+  background: var(--surface-sunken);
+}
+
+.table__actions {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.row--inactive td {
+  color: var(--text-muted);
+}
+
+.empty-state {
+  padding: var(--space-7) var(--space-5);
+  text-align: center;
+  color: var(--text-muted);
+}
+
+.loading-state {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-6);
+}
+
+.pagination {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: center;
+  justify-content: space-between;
+}
+
+.pagination__buttons {
+  display: flex;
+  gap: var(--space-2);
+}
+
+/* History */
+
+.timeline {
+  margin: var(--space-4) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.timeline__item {
+  display: grid;
+  grid-template-columns: 180px 1fr;
+  gap: var(--space-4);
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--border);
+}
+
+@media (max-width: 640px) {
+  .timeline__item {
+    grid-template-columns: 1fr;
+    gap: var(--space-1);
   }
 }

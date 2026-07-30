@@ -35,6 +35,7 @@ export const Permissions = {
     update: 'assets.update',
     retire: 'assets.retire',
     transfer: 'assets.transfer',
+    manageCategories: 'assets.manage_categories',
   },
   maintenance: {
     read: 'maintenance.read',

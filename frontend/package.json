@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "InfraSphere web client — Sprint 1: authentication and access control",
+  "description": "InfraSphere web client — authentication, administration and the asset register",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
