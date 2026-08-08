@@ -2,6 +2,17 @@ import { Route, Routes } from 'react-router-dom'
 import { AnonymousOnlyRoute, ProtectedRoute } from '@/auth/ProtectedRoute'
 import { Permissions } from '@/auth/permissions'
 import { AppLayout, AuthLayout } from '@/layout/Layouts'
+import { RoleDetailPage } from '@/pages/admin/RoleDetailPage'
+import { RolesPage } from '@/pages/admin/RolesPage'
+import { SiteDetailPage } from '@/pages/admin/SiteDetailPage'
+import { SitesPage } from '@/pages/admin/SitesPage'
+import { UserCreatePage } from '@/pages/admin/UserCreatePage'
+import { UserDetailPage } from '@/pages/admin/UserDetailPage'
+import { UsersPage } from '@/pages/admin/UsersPage'
+import { AssetCategoriesPage } from '@/pages/assets/AssetCategoriesPage'
+import { AssetDetailPage } from '@/pages/assets/AssetDetailPage'
+import { AssetFormPage } from '@/pages/assets/AssetFormPage'
+import { AssetsPage } from '@/pages/assets/AssetsPage'
 import { ForgotPasswordPage } from '@/pages/ForgotPasswordPage'
 import { LoginPage } from '@/pages/LoginPage'
 import { OverviewPage } from '@/pages/OverviewPage'
@@ -33,7 +44,17 @@ export function App() {
           <Route index element={<OverviewPage />} />
 
           <Route element={<ProtectedRoute anyOf={[Permissions.assets.read]} />}>
-            <Route path="/assets" element={<PlaceholderPage title="Assets" sprint="Sprint 2" />} />
+            <Route path="/assets" element={<AssetsPage />} />
+            <Route path="/assets/categories" element={<AssetCategoriesPage />} />
+            <Route path="/assets/:id" element={<AssetDetailPage />} />
+          </Route>
+
+          <Route element={<ProtectedRoute anyOf={[Permissions.assets.create]} />}>
+            <Route path="/assets/new" element={<AssetFormPage />} />
+          </Route>
+
+          <Route element={<ProtectedRoute anyOf={[Permissions.assets.update]} />}>
+            <Route path="/assets/:id/edit" element={<AssetFormPage />} />
           </Route>
 
           <Route element={<ProtectedRoute anyOf={[Permissions.maintenance.read]} />}>
@@ -57,11 +78,26 @@ export function App() {
           </Route>
 
           <Route element={<ProtectedRoute anyOf={[Permissions.users.read]} />}>
-            <Route path="/admin/users" element={<PlaceholderPage title="Users" sprint="Sprint 2" />} />
+            <Route path="/admin/users" element={<UsersPage />} />
+            <Route path="/admin/users/:id" element={<UserDetailPage />} />
+          </Route>
+
+          <Route element={<ProtectedRoute anyOf={[Permissions.users.create]} />}>
+            <Route path="/admin/users/new" element={<UserCreatePage />} />
+          </Route>
+
+          <Route element={<ProtectedRoute anyOf={[Permissions.sites.read]} />}>
+            <Route path="/admin/sites" element={<SitesPage />} />
+            <Route path="/admin/sites/:id" element={<SiteDetailPage />} />
           </Route>
 
           <Route element={<ProtectedRoute anyOf={[Permissions.roles.read]} />}>
-            <Route path="/admin/roles" element={<PlaceholderPage title="Roles and permissions" sprint="Sprint 2" />} />
+            <Route path="/admin/roles" element={<RolesPage />} />
+            <Route path="/admin/roles/:id" element={<RoleDetailPage />} />
+          </Route>
+
+          <Route element={<ProtectedRoute anyOf={[Permissions.roles.manage]} />}>
+            <Route path="/admin/roles/new" element={<RoleDetailPage />} />
           </Route>
         </Route>
       </Route>

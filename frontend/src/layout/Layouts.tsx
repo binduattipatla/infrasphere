@@ -22,7 +22,7 @@ export function AuthLayout() {
         </main>
 
         <footer className="auth-layout__footer">
-          <p className="muted small">Sprint 1 — identity, authentication and access control</p>
+          <p className="muted small">Identity, access control and the asset register</p>
         </footer>
       </div>
     </div>
@@ -44,6 +44,7 @@ const NAV_ITEMS: Array<{ to: string; label: string; permission?: string }> = [
   { to: '/helpdesk', label: 'Helpdesk', permission: Permissions.helpdesk.read },
   { to: '/compliance', label: 'Compliance', permission: Permissions.compliance.read },
   { to: '/space', label: 'Space', permission: Permissions.space.read },
+  { to: '/admin/sites', label: 'Sites', permission: Permissions.sites.read },
   { to: '/admin/users', label: 'Users', permission: Permissions.users.read },
   { to: '/admin/roles', label: 'Roles', permission: Permissions.roles.read },
 ]
