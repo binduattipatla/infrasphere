@@ -3,13 +3,15 @@
 Integrated Facilities Management platform — facilities, assets, maintenance operations,
 workplace services, vendor management, compliance and space utilisation in one system.
 
-**This repository is the foundation.** Solution structure, the identity schema, JWT
-authentication, role-based access control, the API's logging, error and validation
-standards, the frontend authentication pages, and the asset master schema that Sprint 2
-builds on. The operational modules (Assets, Maintenance, Vendors, Helpdesk, Compliance,
-Space) are analysed in [`docs/ifm-module-analysis.md`](docs/ifm-module-analysis.md) and
-scheduled for later sprints; their permissions already exist in the catalogue, so the
-roles they need are grantable today.
+**Sprints 1 and 2 are in.** Sprint 1 laid the foundation: solution structure, the
+identity schema, JWT authentication, role-based access control, and the API's logging,
+error and validation standards. Sprint 2 adds the **asset register** — sites, locations,
+the category tree and assets, with site-scoped access, a lifecycle history and optimistic
+concurrency — and the **administration screens** for users, roles and sites. The
+remaining operational modules (Maintenance, Vendors, Helpdesk, Compliance, Space) are
+analysed in [`docs/ifm-module-analysis.md`](docs/ifm-module-analysis.md) and scheduled
+for later sprints; their permissions already exist in the catalogue, so the roles they
+need are grantable today.
 
 ---
 
@@ -49,6 +51,10 @@ Sign in with the bootstrap administrator from `appsettings.Development.json`:
 
 That account is created **only when the users table is empty**, so it cannot silently
 reappear later. Change the password after the first sign-in.
+
+In Development, `Seed:SeedDemoData` also creates a sample site (`PHX-01`) with a small
+location tree and a starter category tree, so there is somewhere to register an asset
+straight away. It does nothing once any site or category exists.
 
 ### First run without Docker
 
@@ -98,7 +104,7 @@ Full reasoning in [`docs/architecture.md`](docs/architecture.md).
 
 **Access control**
 
-- 38 permissions across 7 modules, 10 seeded roles
+- 39 permissions across 7 modules, 10 seeded roles
 - Endpoints name a *permission*, never a role: `[RequiresPermission(Permissions.Assets.Read)]`
 - Policies are manufactured on demand, so a new permission works the moment it is written
 - Security-stamp validation, which is what makes revocation take effect without a token blacklist
@@ -122,7 +128,32 @@ Full reasoning in [`docs/architecture.md`](docs/architecture.md).
 - Seven tables — categories, locations, assets, lifecycle history, documents, meters,
   readings — as EF Core entities, a migration and DDL
 - The database itself enforces that an asset's location is in the asset's site
-- Schema only: the asset API is Sprint 2
+
+**Asset register** (Sprint 2)
+
+- Register, edit, change status, relocate or transfer, retire and dispose — every change
+  appends a lifecycle event in the same transaction, and nothing is ever deleted
+- Site scoping built once (`SiteScope`): users see their primary and assigned sites, and
+  an asset elsewhere answers 404 as if it did not exist
+- Transfers between sites have their own permission and an audit entry, because they
+  change who can see the asset
+- Optimistic concurrency on edits through PostgreSQL's `xmin`: a stale save is a 409,
+  never a silent overwrite
+- Category and location trees with materialised paths, so "everything under HVAC" is an
+  index prefix match
+- Assemblies: components stay at their parent's site, cycles are refused, and an
+  assembly cannot be retired or transferred while its components are in service
+- Site and location administration, and category management under the new
+  `assets.manage_categories` permission
+- Not yet: document attachments and meter readings. Their tables exist; the endpoints
+  need object storage and come with Maintenance
+
+**Administration screens** (Sprint 2)
+
+- Users: directory with filters and paging, create, profile and site scope, roles,
+  status — with the self-modification and last-administrator guards surfaced in the UI
+- Roles: list, create, rename, re-permission with a module-grouped picker, delete
+- Sites: list, create, edit, and each site's location tree
 
 ### Security decisions worth knowing about
 
@@ -180,6 +211,14 @@ first use. Mirror the constant in `frontend/src/auth/permissions.ts` if the UI n
 Note that the seeder is deliberately additive: it grants a role its default permissions
 only when it *creates* that role. An administrator's later re-permissioning survives the
 next deployment, and nothing is ever revoked by a restart.
+
+### Upgrading a Sprint 1 database
+
+Sprint 2 adds no migration — the asset tables were already there — but it does add one
+permission, `assets.manage_categories`. Because the seeder never re-grants permissions to
+a role that already exists, an estate created on Sprint 1 starts with nobody holding it.
+Sign in as an administrator, open **Roles → System Administrator** (and **Facility
+Manager**, if you want its default), tick `assets.manage_categories` and save.
 
 ---
 

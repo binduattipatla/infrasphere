@@ -6,8 +6,10 @@ relationships, and the decisions behind them. The EF Core model in
 the `AddAssetMaster` migration creates it, and [`db/schema.sql`](../db/schema.sql) carries
 the same tables as readable DDL.
 
-This is the schema only. The services, endpoints and screens that use it are Sprint 2
-work; nothing in the API reads or writes these tables yet.
+Sprint 2 builds the register on top: `AssetService`, `AssetCategoryService` and
+`LocationService` in the Application layer, `/api/v1/assets` and
+`/api/v1/sites/{id}/locations` in the API, and the asset screens. Documents and meters
+have tables but no endpoints yet. See [`api.md`](api.md).
 
 ---
 
@@ -308,24 +310,31 @@ sequential scan.
 
 ---
 
-## 6. What Sprint 2 builds on top
+## 6. What Sprint 2 built on top
 
-Recorded here so the schema is read with the right expectations.
+Each item below was listed here as Sprint 2 work; the note under it says where it landed.
+Meters and documents are still schema only.
 
 - **Row-level site scoping.** The schema makes it cheap; the mechanism — one query filter
   applied from the caller's `user_sites` and `platform.global_scope` — is not built. The
   analysis argues for building it once, because vendors and helpdesk need the same thing
-  on a different column.
+  on a different column. *Built:* `SiteScope` and `SiteScopeProvider`, read from
+  `user_sites` per request and applied as one predicate on `assets.site_id`.
 - **Path maintenance.** `AssetCategory.BuildPath` and `Location.BuildPath` compose a path
   for one node. Rewriting descendants when a subtree moves belongs in the service that
-  performs the move.
+  performs the move. *Decided:* a category's or location's parent and code are fixed at
+  creation in Sprint 2, so no subtree is ever rewritten. Re-parenting is a later
+  reorganisation tool.
 - **Cycle prevention.** The database stops a row being its own parent. It does not stop
   A → B → A; the service that re-parents must walk up from the new parent and refuse if it
-  meets the node being moved.
+  meets the node being moved. *Built* for asset assemblies, in
+  `AssetService.ValidateParentAsync`; not needed for the two trees while their parents
+  are fixed.
 - **Cumulative meters going backwards.** A lower reading on a cumulative meter is either a
   meter replacement or a typo. That is a judgement for the service, not a constraint.
 - **Lifecycle events on every change.** The table exists; writing to it in the same
   transaction as the change is the service's job, exactly as `AuditLogger.Write` does.
+  *Built:* every `AssetService` write appends its event in the same unit of work.
 - **Partitioning.** `meter_readings` and `asset_lifecycle_events` grow without bound. Both
   are append-only with a timestamp, so range partitioning by month is available when the
   volume justifies it, and not before.

@@ -48,6 +48,7 @@ the migrations to an empty database, runs the seeder, and hands tests an `HttpCl
 | `ErrorContractTests` | Everything in [`api-standards.md`](api-standards.md): one error shape, correlation ids, nothing leaked by a fault |
 | `PersistenceTests` | Migrations, seeding, timestamps, column defaults, partial unique indexes, audit trail survival |
 | `AssetMasterSchemaTests` | The asset tables: relationships, and every state the database is meant to refuse |
+| `AssetRegisterTests` | The asset API end to end: lifecycle and history, site scoping, `xmin` concurrency, transfers under the composite site key, category subtree filters |
 
 ### The database
 

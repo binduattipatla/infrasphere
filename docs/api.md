@@ -1,4 +1,4 @@
-# InfraSphere API — Sprint 1 reference
+# InfraSphere API reference
 
 Base path `/api/v1`. Swagger UI at `/swagger` in Development.
 
@@ -245,3 +245,88 @@ smaller tokens, and legible when pasted into a decoder.
 The permissions in the token are what authorization checks, which is why it is short-lived
 and why the security stamp exists. See
 [`docs/architecture.md` §3](architecture.md) for the revocation model.
+
+---
+
+## Sites and locations
+
+| Method | Path | Permission | |
+|---|---|---|---|
+| `GET` | `/sites` | `sites.read` | Every site, active or not, ordered by code |
+| `GET` | `/sites/accessible` | authenticated | The active sites in the caller's scope — what a site picker offers |
+| `GET` | `/sites/{id}` | `sites.read` | |
+| `POST` | `/sites` | `sites.manage` | `201`. `code` is stored upper-case and fixed once created |
+| `PUT` | `/sites/{id}` | `sites.manage` | Everything but the code, plus `isActive` |
+| `GET` | `/sites/{siteId}/locations` | `assets.read` | The site's location tree, ordered by path. `includeInactive` to show retired places |
+| `POST` | `/sites/{siteId}/locations` | `sites.manage` | `201`. `parentLocationId` must be in the same site |
+| `PUT` | `/sites/{siteId}/locations/{id}` | `sites.manage` | Type, name, area, `isActive`. Code and parent are fixed |
+
+There is no delete for either. A site or location with history is deactivated instead.
+
+| Code | Status | |
+|---|---|---|
+| `validation.site_code_already_in_use` | 409 | |
+| `validation.invalid_timezone` | 400 | Not an IANA identifier the runtime can resolve |
+| `validation.location_code_already_in_use` | 409 | Codes are unique within a site, not across sites |
+| `site.not_found` | 404 | Also returned for a site outside the caller's scope |
+| `site.location_not_found` | 404 | Also returned for a parent in another site |
+| `site.location_inactive` | 400 | |
+
+---
+
+## Assets
+
+Every asset endpoint is **site-scoped**. A caller sees assets at their primary site and
+every site assigned to them, or everywhere if they hold `platform.global_scope`. An asset
+outside that scope answers `404 asset.not_found`, exactly as if it did not exist.
+
+| Method | Path | Permission | |
+|---|---|---|---|
+| `GET` | `/assets` | `assets.read` | Paged register. Query: `search`, `siteId`, `categoryId` (includes sub-categories), `locationId` (includes sub-locations), `status`, `criticality`, `includeRetired`, `page`, `pageSize`, `sortBy` (`assetTag`, `name`, `status`, `criticality`, `createdAt`, `updatedAt`), `sortDescending` |
+| `GET` | `/assets/{id}` | `assets.read` | Full record, parent and components, and the `version` to send back on edit |
+| `GET` | `/assets/{id}/history` | `assets.read` | Lifecycle events, newest first |
+| `POST` | `/assets` | `assets.create` | `201`. `initialStatus` may be `Planned` (default) or `InService` |
+| `PUT` | `/assets/{id}` | `assets.update` | The master record. `version` is required |
+| `POST` | `/assets/{id}/status` | `assets.update` | `{ "status": "UnderMaintenance", "notes": "…" }`. The first move out of `Planned` is recorded as commissioning |
+| `POST` | `/assets/{id}/move` | `assets.transfer` | `{ "siteId": "…", "locationId": "…" }`. Same site: a relocation. Another site: a transfer, which is audited |
+| `POST` | `/assets/{id}/retire` | `assets.retire` | `{ "reason": "…" }`. A retired asset is read-only |
+| `POST` | `/assets/{id}/dispose` | `assets.retire` | Terminal. Retires the asset first if it is still in service |
+| `GET` | `/assets/categories` | `assets.read` | The classification tree, ordered by path. `includeInactive` to show retired categories |
+| `POST` | `/assets/categories` | `assets.manage_categories` | `201`. Code and parent are fixed once created |
+| `PUT` | `/assets/categories/{id}` | `assets.manage_categories` | Name, description, default criticality, expected life, `isActive` |
+
+Site and location are not part of `PUT /assets/{id}`, and neither is status: each has its
+own endpoint and its own entry in the history, and moving between sites needs its own
+permission because it changes who can see the asset.
+
+### Concurrent edits
+
+`GET /assets/{id}` returns a `version`. Send it back on `PUT`. If someone else saved in
+between, the update is refused:
+
+```json
+{ "status": 409, "code": "conflict.concurrent_update", "detail": "Someone else has changed this asset since you opened it. …" }
+```
+
+Reload and apply the change again. The version is PostgreSQL's `xmin`, so nothing has to
+maintain it.
+
+### Error codes
+
+| Code | Status | |
+|---|---|---|
+| `asset.not_found` | 404 | Also returned for an asset outside the caller's scope |
+| `asset.category_not_found` | 404 | |
+| `site.out_of_scope` | 403 | Registering at, or transferring to, a site the caller cannot act on |
+| `validation.asset_tag_already_in_use` | 409 | Tags are unique estate-wide, case-insensitively |
+| `validation.barcode_already_in_use` | 409 | |
+| `validation.currency_required` | 400 | `purchaseCost` was given without `currencyCode` |
+| `asset.category_inactive` | 400 | An inactive category stays on assets that have it, but cannot be chosen |
+| `asset.location_in_other_site` | 400 | |
+| `asset.invalid_parent` | 400 / 409 | Parent at another site, retired, or one of the asset's own components; or a component being transferred without its assembly |
+| `asset.has_active_components` | 409 | Retiring, disposing of or transferring an assembly whose components are still in service |
+| `asset.invalid_status_transition` | 400 / 409 | Not an operational status, or already in it |
+| `asset.retired` | 409 | The asset is retired or disposed of, and read-only |
+| `asset.already_retired`, `asset.already_disposed` | 409 | |
+| `asset.no_change` | 400 | A move to where the asset already is |
+| `conflict.concurrent_update` | 409 | See above |
