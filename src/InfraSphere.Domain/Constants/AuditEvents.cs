@@ -40,4 +40,11 @@ public static class AuditEvents
     public const string AssetTransferred = "assets.asset.transferred";
     public const string AssetRetired = "assets.asset.retired";
     public const string AssetDisposed = "assets.asset.disposed";
+
+    // Maintenance: the sign-offs — who committed money, and who accepted the work.
+    public const string WorkOrderApproved = "maintenance.work_order.approved";
+    public const string WorkOrderRejected = "maintenance.work_order.rejected";
+    public const string WorkOrderVerified = "maintenance.work_order.verified";
+    public const string WorkOrderCancelled = "maintenance.work_order.cancelled";
+    public const string MaintenancePlanChanged = "maintenance.plan.changed";
 }
