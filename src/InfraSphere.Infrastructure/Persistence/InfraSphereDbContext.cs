@@ -62,6 +62,18 @@ public class InfraSphereDbContext : DbContext
 
     public DbSet<MeterReading> MeterReadings => Set<MeterReading>();
 
+    public DbSet<WorkOrder> WorkOrders => Set<WorkOrder>();
+
+    public DbSet<WorkOrderTask> WorkOrderTasks => Set<WorkOrderTask>();
+
+    public DbSet<WorkOrderLog> WorkOrderLogs => Set<WorkOrderLog>();
+
+    public DbSet<WorkOrderApproval> WorkOrderApprovals => Set<WorkOrderApproval>();
+
+    public DbSet<MaintenancePlan> MaintenancePlans => Set<MaintenancePlan>();
+
+    public DbSet<MaintenanceTask> MaintenanceTasks => Set<MaintenanceTask>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);

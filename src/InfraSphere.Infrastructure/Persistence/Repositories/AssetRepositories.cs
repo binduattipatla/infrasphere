@@ -292,6 +292,17 @@ public sealed class AssetRepository : IAssetRepository
     public Task<bool> BarcodeExistsAsync(string barcode, Guid? excludingAssetId, CancellationToken cancellationToken = default) =>
         _db.Assets.AnyAsync(a => a.Barcode == barcode && (excludingAssetId == null || a.Id != excludingAssetId.Value), cancellationToken);
 
+    public async Task<IReadOnlyList<Asset>> ListMaintainableAsync(Guid siteId, string categoryPath, CancellationToken cancellationToken = default)
+    {
+        var prefix = categoryPath + AssetCategory.PathSeparator;
+        return await _db.Assets
+            .Where(a => a.SiteId == siteId &&
+                        a.Status != AssetStatus.Retired && a.Status != AssetStatus.Disposed &&
+                        (a.Category.Path == categoryPath || a.Category.Path.StartsWith(prefix)))
+            .OrderBy(a => a.AssetTag)
+            .ToListAsync(cancellationToken);
+    }
+
     public Task<bool> HasActiveComponentsAsync(Guid assetId, CancellationToken cancellationToken = default) =>
         _db.Assets.AnyAsync(
             a => a.ParentAssetId == assetId && a.Status != AssetStatus.Retired && a.Status != AssetStatus.Disposed,

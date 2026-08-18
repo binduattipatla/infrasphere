@@ -677,6 +677,135 @@ namespace InfraSphere.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("InfraSphere.Domain.Entities.MaintenancePlan", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("AssetId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("asset_id");
+
+                    b.Property<Guid?>("CategoryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("category_id");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at_utc");
+
+                    b.Property<int?>("EstimatedMinutes")
+                        .HasColumnType("integer")
+                        .HasColumnName("estimated_minutes");
+
+                    b.Property<string>("Instructions")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("instructions");
+
+                    b.Property<short>("IntervalUnit")
+                        .HasColumnType("smallint")
+                        .HasColumnName("interval_unit");
+
+                    b.Property<int>("IntervalValue")
+                        .HasColumnType("integer")
+                        .HasColumnName("interval_value");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<DateTime?>("LastGeneratedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_generated_at_utc");
+
+                    b.Property<int>("LeadDays")
+                        .HasColumnType("integer")
+                        .HasColumnName("lead_days");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("name");
+
+                    b.Property<DateOnly>("NextDueOn")
+                        .HasColumnType("date")
+                        .HasColumnName("next_due_on");
+
+                    b.Property<short>("Priority")
+                        .HasColumnType("smallint")
+                        .HasColumnName("priority");
+
+                    b.Property<Guid>("SiteId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("site_id");
+
+                    b.Property<DateTime?>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at_utc");
+
+                    b.HasKey("Id")
+                        .HasName("pk_maintenance_plans");
+
+                    b.HasIndex("AssetId")
+                        .HasDatabaseName("ix_maintenance_plans_asset_id");
+
+                    b.HasIndex("CategoryId")
+                        .HasDatabaseName("ix_maintenance_plans_category_id");
+
+                    b.HasIndex("SiteId")
+                        .HasDatabaseName("ix_maintenance_plans_site_id");
+
+                    b.HasIndex("IsActive", "NextDueOn")
+                        .HasDatabaseName("ix_maintenance_plans_is_active_next_due_on");
+
+                    b.ToTable("maintenance_plans", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_maintenance_plans_interval_positive", "interval_value > 0");
+
+                            t.HasCheckConstraint("ck_maintenance_plans_interval_unit_range", "interval_unit BETWEEN 0 AND 3");
+
+                            t.HasCheckConstraint("ck_maintenance_plans_lead_days_non_negative", "lead_days >= 0");
+
+                            t.HasCheckConstraint("ck_maintenance_plans_one_target", "(asset_id IS NULL) <> (category_id IS NULL)");
+
+                            t.HasCheckConstraint("ck_maintenance_plans_priority_range", "priority BETWEEN 0 AND 3");
+                        });
+                });
+
+            modelBuilder.Entity("InfraSphere.Domain.Entities.MaintenanceTask", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("description");
+
+                    b.Property<Guid>("MaintenancePlanId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("maintenance_plan_id");
+
+                    b.Property<int>("Sequence")
+                        .HasColumnType("integer")
+                        .HasColumnName("sequence");
+
+                    b.HasKey("Id")
+                        .HasName("pk_maintenance_tasks");
+
+                    b.HasIndex("MaintenancePlanId", "Sequence")
+                        .HasDatabaseName("ix_maintenance_tasks_plan_id_sequence");
+
+                    b.ToTable("maintenance_tasks", (string)null);
+                });
+
             modelBuilder.Entity("InfraSphere.Domain.Entities.MeterReading", b =>
                 {
                     b.Property<long>("Id")
@@ -1227,6 +1356,404 @@ namespace InfraSphere.Infrastructure.Persistence.Migrations
                     b.ToTable("user_sites", (string)null);
                 });
 
+            modelBuilder.Entity("InfraSphere.Domain.Entities.WorkOrder", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime?>("ApprovedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("approved_at_utc");
+
+                    b.Property<Guid?>("ApprovedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("approved_by_user_id");
+
+                    b.Property<Guid?>("AssetId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("asset_id");
+
+                    b.Property<DateTime?>("AssignedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("assigned_at_utc");
+
+                    b.Property<Guid?>("AssignedToUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("assigned_to_user_id");
+
+                    b.Property<Guid?>("AssignedVendorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("assigned_vendor_id");
+
+                    b.Property<string>("CancellationReason")
+                        .HasMaxLength(400)
+                        .HasColumnType("character varying(400)")
+                        .HasColumnName("cancellation_reason");
+
+                    b.Property<DateTime?>("CancelledAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("cancelled_at_utc");
+
+                    b.Property<DateTime?>("ClosedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("closed_at_utc");
+
+                    b.Property<DateTime?>("CompletedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("completed_at_utc");
+
+                    b.Property<Guid?>("CompletedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("completed_by_user_id");
+
+                    b.Property<string>("CompletionNotes")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("completion_notes");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at_utc");
+
+                    b.Property<string>("CurrencyCode")
+                        .HasMaxLength(3)
+                        .HasColumnType("character(3)")
+                        .HasColumnName("currency_code")
+                        .IsFixedLength();
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("description");
+
+                    b.Property<DateTime?>("DueAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("due_at_utc");
+
+                    b.Property<decimal?>("EstimatedCost")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("estimated_cost");
+
+                    b.Property<Guid?>("LocationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("location_id");
+
+                    b.Property<Guid?>("MaintenancePlanId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("maintenance_plan_id");
+
+                    b.Property<long>("Number")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("number");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(b.Property<long>("Number"));
+
+                    b.Property<DateOnly?>("PlannedFor")
+                        .HasColumnType("date")
+                        .HasColumnName("planned_for");
+
+                    b.Property<short>("Priority")
+                        .HasColumnType("smallint")
+                        .HasColumnName("priority");
+
+                    b.Property<Guid?>("RequestedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("requested_by_user_id");
+
+                    b.Property<Guid?>("ServiceRequestId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("service_request_id");
+
+                    b.Property<Guid>("SiteId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("site_id");
+
+                    b.Property<DateTime?>("StartedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("started_at_utc");
+
+                    b.Property<short>("Status")
+                        .HasColumnType("smallint")
+                        .HasColumnName("status");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("title");
+
+                    b.Property<short>("Type")
+                        .HasColumnType("smallint")
+                        .HasColumnName("type");
+
+                    b.Property<DateTime?>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at_utc");
+
+                    b.Property<DateTime?>("VerifiedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("verified_at_utc");
+
+                    b.Property<Guid?>("VerifiedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("verified_by_user_id");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_work_orders");
+
+                    b.HasIndex("ApprovedByUserId")
+                        .HasDatabaseName("ix_work_orders_approved_by_user_id");
+
+                    b.HasIndex("AssetId")
+                        .HasDatabaseName("ix_work_orders_asset_id");
+
+                    b.HasIndex("AssignedVendorId")
+                        .HasDatabaseName("ix_work_orders_assigned_vendor_id");
+
+                    b.HasIndex("CompletedByUserId")
+                        .HasDatabaseName("ix_work_orders_completed_by_user_id");
+
+                    b.HasIndex("Number")
+                        .IsUnique()
+                        .HasDatabaseName("ix_work_orders_number");
+
+                    b.HasIndex("RequestedByUserId")
+                        .HasDatabaseName("ix_work_orders_requested_by_user_id");
+
+                    b.HasIndex("ServiceRequestId")
+                        .HasDatabaseName("ix_work_orders_service_request_id");
+
+                    b.HasIndex("VerifiedByUserId")
+                        .HasDatabaseName("ix_work_orders_verified_by_user_id");
+
+                    b.HasIndex("AssignedToUserId", "Status")
+                        .HasDatabaseName("ix_work_orders_assigned_to_status");
+
+                    b.HasIndex("LocationId", "SiteId")
+                        .HasDatabaseName("ix_work_orders_location_id");
+
+                    b.HasIndex("SiteId", "Status")
+                        .HasDatabaseName("ix_work_orders_site_id_status");
+
+                    b.HasIndex("MaintenancePlanId", "AssetId", "PlannedFor")
+                        .IsUnique()
+                        .HasDatabaseName("ix_work_orders_plan_asset_planned_for")
+                        .HasFilter("maintenance_plan_id IS NOT NULL");
+
+                    b.ToTable("work_orders", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_work_orders_cancelled_has_date", "status <> 8 OR cancelled_at_utc IS NOT NULL");
+
+                            t.HasCheckConstraint("ck_work_orders_completed_has_date", "status NOT IN (5, 6, 7) OR completed_at_utc IS NOT NULL");
+
+                            t.HasCheckConstraint("ck_work_orders_cost_has_currency", "estimated_cost IS NULL OR currency_code IS NOT NULL");
+
+                            t.HasCheckConstraint("ck_work_orders_estimated_cost_non_negative", "estimated_cost IS NULL OR estimated_cost >= 0");
+
+                            t.HasCheckConstraint("ck_work_orders_plan_has_date", "(maintenance_plan_id IS NULL) = (planned_for IS NULL)");
+
+                            t.HasCheckConstraint("ck_work_orders_priority_range", "priority BETWEEN 0 AND 3");
+
+                            t.HasCheckConstraint("ck_work_orders_status_range", "status BETWEEN 0 AND 8");
+
+                            t.HasCheckConstraint("ck_work_orders_type_range", "type BETWEEN 0 AND 3");
+                        });
+                });
+
+            modelBuilder.Entity("InfraSphere.Domain.Entities.WorkOrderApproval", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("ActorEmail")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("actor_email");
+
+                    b.Property<decimal?>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<DateTime>("DecidedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("decided_at_utc");
+
+                    b.Property<Guid?>("DecidedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("decided_by_user_id");
+
+                    b.Property<short>("Decision")
+                        .HasColumnType("smallint")
+                        .HasColumnName("decision");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("notes");
+
+                    b.Property<Guid>("WorkOrderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("work_order_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_work_order_approvals");
+
+                    b.HasIndex("DecidedByUserId")
+                        .HasDatabaseName("ix_work_order_approvals_decided_by_user_id");
+
+                    b.HasIndex("WorkOrderId")
+                        .HasDatabaseName("ix_work_order_approvals_work_order_id");
+
+                    b.ToTable("work_order_approvals", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_work_order_approvals_decision_range", "decision BETWEEN 0 AND 1");
+                        });
+                });
+
+            modelBuilder.Entity("InfraSphere.Domain.Entities.WorkOrderLog", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("ActorEmail")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("actor_email");
+
+                    b.Property<decimal?>("Cost")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("cost");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at_utc");
+
+                    b.Property<Guid?>("CreatedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_user_id");
+
+                    b.Property<short?>("FromStatus")
+                        .HasColumnType("smallint")
+                        .HasColumnName("from_status");
+
+                    b.Property<int?>("LabourMinutes")
+                        .HasColumnType("integer")
+                        .HasColumnName("labour_minutes");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("notes");
+
+                    b.Property<string>("PartDescription")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("part_description");
+
+                    b.Property<decimal?>("Quantity")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("numeric(18,3)")
+                        .HasColumnName("quantity");
+
+                    b.Property<short?>("ToStatus")
+                        .HasColumnType("smallint")
+                        .HasColumnName("to_status");
+
+                    b.Property<short>("Type")
+                        .HasColumnType("smallint")
+                        .HasColumnName("type");
+
+                    b.Property<decimal?>("UnitCost")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("unit_cost");
+
+                    b.Property<Guid>("WorkOrderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("work_order_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_work_order_logs");
+
+                    b.HasIndex("CreatedByUserId")
+                        .HasDatabaseName("ix_work_order_logs_created_by_user_id");
+
+                    b.HasIndex("WorkOrderId", "CreatedAtUtc")
+                        .HasDatabaseName("ix_work_order_logs_work_order_id_created_at_utc");
+
+                    b.ToTable("work_order_logs", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_work_order_logs_cost_non_negative", "cost IS NULL OR cost >= 0");
+
+                            t.HasCheckConstraint("ck_work_order_logs_labour_positive", "labour_minutes IS NULL OR labour_minutes > 0");
+
+                            t.HasCheckConstraint("ck_work_order_logs_type_range", "type BETWEEN 0 AND 4");
+                        });
+                });
+
+            modelBuilder.Entity("InfraSphere.Domain.Entities.WorkOrderTask", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("description");
+
+                    b.Property<DateTime?>("DoneAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("done_at_utc");
+
+                    b.Property<Guid?>("DoneByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("done_by_user_id");
+
+                    b.Property<bool>("IsDone")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_done");
+
+                    b.Property<int>("Sequence")
+                        .HasColumnType("integer")
+                        .HasColumnName("sequence");
+
+                    b.Property<Guid>("WorkOrderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("work_order_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_work_order_tasks");
+
+                    b.HasIndex("DoneByUserId")
+                        .HasDatabaseName("ix_work_order_tasks_done_by_user_id");
+
+                    b.HasIndex("WorkOrderId", "Sequence")
+                        .HasDatabaseName("ix_work_order_tasks_work_order_id_sequence");
+
+                    b.ToTable("work_order_tasks", (string)null);
+                });
+
             modelBuilder.Entity("InfraSphere.Domain.Entities.Asset", b =>
                 {
                     b.HasOne("InfraSphere.Domain.Entities.AssetCategory", "Category")
@@ -1384,6 +1911,46 @@ namespace InfraSphere.Infrastructure.Persistence.Migrations
                     b.Navigation("Site");
                 });
 
+            modelBuilder.Entity("InfraSphere.Domain.Entities.MaintenancePlan", b =>
+                {
+                    b.HasOne("InfraSphere.Domain.Entities.Asset", "Asset")
+                        .WithMany()
+                        .HasForeignKey("AssetId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_maintenance_plans_asset");
+
+                    b.HasOne("InfraSphere.Domain.Entities.AssetCategory", "Category")
+                        .WithMany()
+                        .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_maintenance_plans_category");
+
+                    b.HasOne("InfraSphere.Domain.Entities.Site", "Site")
+                        .WithMany()
+                        .HasForeignKey("SiteId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_maintenance_plans_site");
+
+                    b.Navigation("Asset");
+
+                    b.Navigation("Category");
+
+                    b.Navigation("Site");
+                });
+
+            modelBuilder.Entity("InfraSphere.Domain.Entities.MaintenanceTask", b =>
+                {
+                    b.HasOne("InfraSphere.Domain.Entities.MaintenancePlan", "MaintenancePlan")
+                        .WithMany("Tasks")
+                        .HasForeignKey("MaintenancePlanId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_maintenance_tasks_plan");
+
+                    b.Navigation("MaintenancePlan");
+                });
+
             modelBuilder.Entity("InfraSphere.Domain.Entities.MeterReading", b =>
                 {
                     b.HasOne("InfraSphere.Domain.Entities.AssetMeter", "Meter")
@@ -1510,6 +2077,135 @@ namespace InfraSphere.Infrastructure.Persistence.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("InfraSphere.Domain.Entities.WorkOrder", b =>
+                {
+                    b.HasOne("InfraSphere.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("ApprovedByUserId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_work_orders_approved_by");
+
+                    b.HasOne("InfraSphere.Domain.Entities.Asset", "Asset")
+                        .WithMany()
+                        .HasForeignKey("AssetId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_work_orders_asset");
+
+                    b.HasOne("InfraSphere.Domain.Entities.User", "AssignedToUser")
+                        .WithMany()
+                        .HasForeignKey("AssignedToUserId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_work_orders_assigned_to");
+
+                    b.HasOne("InfraSphere.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("CompletedByUserId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_work_orders_completed_by");
+
+                    b.HasOne("InfraSphere.Domain.Entities.MaintenancePlan", "MaintenancePlan")
+                        .WithMany()
+                        .HasForeignKey("MaintenancePlanId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_work_orders_maintenance_plan");
+
+                    b.HasOne("InfraSphere.Domain.Entities.User", "RequestedByUser")
+                        .WithMany()
+                        .HasForeignKey("RequestedByUserId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_work_orders_requested_by");
+
+                    b.HasOne("InfraSphere.Domain.Entities.Site", "Site")
+                        .WithMany()
+                        .HasForeignKey("SiteId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_work_orders_site");
+
+                    b.HasOne("InfraSphere.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("VerifiedByUserId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_work_orders_verified_by");
+
+                    b.HasOne("InfraSphere.Domain.Entities.Location", "Location")
+                        .WithMany()
+                        .HasForeignKey("LocationId", "SiteId")
+                        .HasPrincipalKey("Id", "SiteId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_work_orders_location_same_site");
+
+                    b.Navigation("Asset");
+
+                    b.Navigation("AssignedToUser");
+
+                    b.Navigation("Location");
+
+                    b.Navigation("MaintenancePlan");
+
+                    b.Navigation("RequestedByUser");
+
+                    b.Navigation("Site");
+                });
+
+            modelBuilder.Entity("InfraSphere.Domain.Entities.WorkOrderApproval", b =>
+                {
+                    b.HasOne("InfraSphere.Domain.Entities.User", "DecidedByUser")
+                        .WithMany()
+                        .HasForeignKey("DecidedByUserId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_work_order_approvals_decided_by");
+
+                    b.HasOne("InfraSphere.Domain.Entities.WorkOrder", "WorkOrder")
+                        .WithMany("Approvals")
+                        .HasForeignKey("WorkOrderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_work_order_approvals_work_order");
+
+                    b.Navigation("DecidedByUser");
+
+                    b.Navigation("WorkOrder");
+                });
+
+            modelBuilder.Entity("InfraSphere.Domain.Entities.WorkOrderLog", b =>
+                {
+                    b.HasOne("InfraSphere.Domain.Entities.User", "CreatedByUser")
+                        .WithMany()
+                        .HasForeignKey("CreatedByUserId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_work_order_logs_created_by");
+
+                    b.HasOne("InfraSphere.Domain.Entities.WorkOrder", "WorkOrder")
+                        .WithMany("Logs")
+                        .HasForeignKey("WorkOrderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_work_order_logs_work_order");
+
+                    b.Navigation("CreatedByUser");
+
+                    b.Navigation("WorkOrder");
+                });
+
+            modelBuilder.Entity("InfraSphere.Domain.Entities.WorkOrderTask", b =>
+                {
+                    b.HasOne("InfraSphere.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("DoneByUserId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_work_order_tasks_done_by");
+
+                    b.HasOne("InfraSphere.Domain.Entities.WorkOrder", "WorkOrder")
+                        .WithMany("Tasks")
+                        .HasForeignKey("WorkOrderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_work_order_tasks_work_order");
+
+                    b.Navigation("WorkOrder");
+                });
+
             modelBuilder.Entity("InfraSphere.Domain.Entities.Asset", b =>
                 {
                     b.Navigation("Components");
@@ -1540,6 +2236,11 @@ namespace InfraSphere.Infrastructure.Persistence.Migrations
                     b.Navigation("Children");
                 });
 
+            modelBuilder.Entity("InfraSphere.Domain.Entities.MaintenancePlan", b =>
+                {
+                    b.Navigation("Tasks");
+                });
+
             modelBuilder.Entity("InfraSphere.Domain.Entities.Permission", b =>
                 {
                     b.Navigation("RolePermissions");
@@ -1568,6 +2269,15 @@ namespace InfraSphere.Infrastructure.Persistence.Migrations
                     b.Navigation("UserRoles");
 
                     b.Navigation("UserSites");
+                });
+
+            modelBuilder.Entity("InfraSphere.Domain.Entities.WorkOrder", b =>
+                {
+                    b.Navigation("Approvals");
+
+                    b.Navigation("Logs");
+
+                    b.Navigation("Tasks");
                 });
 #pragma warning restore 612, 618
         }

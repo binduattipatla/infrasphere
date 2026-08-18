@@ -49,13 +49,15 @@ public static class DependencyInjection
         services.Configure<AuthOptions>(configuration.GetSection(AuthOptions.SectionName));
         services.Configure<JwtOptions>(configuration.GetSection(JwtOptions.SectionName));
         services.Configure<SeedOptions>(configuration.GetSection(SeedOptions.SectionName));
+        services.Configure<MaintenanceOptions>(configuration.GetSection(MaintenanceOptions.SectionName));
 
         // The Application layer takes its settings as plain objects — it has no reference
-        // to Microsoft.Extensions.Options and should not need one. These three
+        // to Microsoft.Extensions.Options and should not need one. These
         // registrations are the adapter.
         services.AddSingleton(sp => sp.GetRequiredService<IOptions<AuthOptions>>().Value);
         services.AddSingleton(sp => sp.GetRequiredService<IOptions<JwtOptions>>().Value);
         services.AddSingleton(sp => sp.GetRequiredService<IOptions<SeedOptions>>().Value);
+        services.AddSingleton(sp => sp.GetRequiredService<IOptions<MaintenanceOptions>>().Value);
 
         var signingKey = configuration[$"{JwtOptions.SectionName}:{nameof(JwtOptions.SigningKey)}"];
         if (string.IsNullOrWhiteSpace(signingKey) && !isDevelopment)
@@ -109,6 +111,10 @@ public static class DependencyInjection
         services.AddScoped<IAssetCategoryRepository, AssetCategoryRepository>();
         services.AddScoped<ILocationRepository, LocationRepository>();
         services.AddScoped<IAssetRepository, AssetRepository>();
+        services.AddScoped<IWorkOrderRepository, WorkOrderRepository>();
+        services.AddScoped<IMaintenancePlanRepository, MaintenancePlanRepository>();
+        services.AddScoped<IAssigneeDirectory, AssigneeDirectory>();
+        services.AddScoped<IVendorAccess, NoVendorAccess>();
         services.AddScoped<DatabaseSeeder>();
 
         return services;
@@ -141,6 +147,9 @@ public static class DependencyInjection
         services.AddScoped<IAssetCategoryService, AssetCategoryService>();
         services.AddScoped<ILocationService, LocationService>();
         services.AddScoped<IAssetService, AssetService>();
+        services.AddScoped<IWorkOrderService, WorkOrderService>();
+        services.AddScoped<IMaintenancePlanService, MaintenancePlanService>();
+        services.AddScoped<IPpmGenerator, PpmGenerator>();
 
         return services;
     }
