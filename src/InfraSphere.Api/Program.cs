@@ -40,6 +40,9 @@ builder.Services.AddMemoryCache();
 builder.Services.AddScoped<ICurrentUser, CurrentUser>();
 builder.Services.AddScoped<IRequestContext, RequestContext>();
 
+// Raises planned maintenance on a timer. Idempotent, so safe however many instances run it.
+builder.Services.AddHostedService<InfraSphere.Api.BackgroundJobs.PpmScheduler>();
+
 builder.Services
     .AddControllers()
     .AddJsonOptions(options =>
