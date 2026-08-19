@@ -1,9 +1,12 @@
 using InfraSphere.Application.Common;
 using InfraSphere.Application.DTOs.Assets;
 using InfraSphere.Application.DTOs.Auth;
+using InfraSphere.Application.DTOs.Maintenance;
 using InfraSphere.Application.DTOs.Roles;
 using InfraSphere.Application.DTOs.Sites;
 using InfraSphere.Application.DTOs.Users;
+
+using InfraSphere.Domain.Enums;
 
 namespace InfraSphere.Application.Abstractions;
 
@@ -135,4 +138,51 @@ public interface IAssetService
     Task<Result<AssetDetailResponse>> RetireAsync(Guid id, RetireAssetRequest request, CancellationToken cancellationToken = default);
 
     Task<Result<AssetDetailResponse>> DisposeAsync(Guid id, RetireAssetRequest request, CancellationToken cancellationToken = default);
+}
+
+/// <summary>
+/// Work orders and the state machine that moves them. Every transition is permission-
+/// checked by the endpoint and rule-checked here: who may act, in what state, and with
+/// what evidence.
+/// </summary>
+public interface IWorkOrderService
+{
+    Task<Result<PagedResult<WorkOrderSummaryResponse>>> SearchAsync(WorkOrderSearchQuery query, CancellationToken cancellationToken = default);
+
+    Task<Result<WorkOrderDetailResponse>> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
+
+    Task<Result<WorkOrderDetailResponse>> CreateAsync(CreateWorkOrderRequest request, CancellationToken cancellationToken = default);
+
+    Task<Result<WorkOrderDetailResponse>> UpdateAsync(Guid id, UpdateWorkOrderRequest request, CancellationToken cancellationToken = default);
+
+    Task<Result<WorkOrderDetailResponse>> ApplyAsync(Guid id, WorkOrderAction action, WorkOrderActionRequest request, CancellationToken cancellationToken = default);
+
+    Task<Result<WorkOrderDetailResponse>> AddLogAsync(Guid id, AddWorkOrderLogRequest request, CancellationToken cancellationToken = default);
+
+    Task<Result<WorkOrderDetailResponse>> SetTaskDoneAsync(Guid id, Guid taskId, bool isDone, CancellationToken cancellationToken = default);
+
+    Task<Result<IReadOnlyList<AssigneeResponse>>> ListAssigneesAsync(Guid siteId, CancellationToken cancellationToken = default);
+}
+
+public interface IMaintenancePlanService
+{
+    Task<Result<IReadOnlyList<MaintenancePlanResponse>>> ListAsync(Guid? siteId, CancellationToken cancellationToken = default);
+
+    Task<Result<MaintenancePlanResponse>> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
+
+    Task<Result<MaintenancePlanResponse>> CreateAsync(CreateMaintenancePlanRequest request, CancellationToken cancellationToken = default);
+
+    Task<Result<MaintenancePlanResponse>> UpdateAsync(Guid id, UpdateMaintenancePlanRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>Raises the work that has fallen due, for plans in the caller's scope. The scheduler does the same for every site.</summary>
+    Task<Result<PpmGenerationResponse>> GenerateDueAsync(CancellationToken cancellationToken = default);
+}
+
+/// <summary>
+/// Raises preventive work orders for plans that have fallen due. Idempotent: running it
+/// twice for the same moment raises nothing the second time.
+/// </summary>
+public interface IPpmGenerator
+{
+    Task<PpmGenerationResponse> GenerateAsync(DateTime utcNow, SiteScope scope, CancellationToken cancellationToken = default);
 }

@@ -46,6 +46,12 @@ public interface IAssetRepository
 
     Task<bool> BarcodeExistsAsync(string barcode, Guid? excludingAssetId, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Assets at the site in the category or beneath it that can still be maintained, for
+    /// a plan that targets a whole category. Tracked.
+    /// </summary>
+    Task<IReadOnlyList<Asset>> ListMaintainableAsync(Guid siteId, string categoryPath, CancellationToken cancellationToken = default);
+
     /// <summary>Whether any component of this asset is still in service — not retired or disposed.</summary>
     Task<bool> HasActiveComponentsAsync(Guid assetId, CancellationToken cancellationToken = default);
 

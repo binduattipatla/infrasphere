@@ -71,6 +71,19 @@ public static class ErrorCodes
     public const string AssetAlreadyRetired = Domain.Entities.Asset.AlreadyRetiredCode;
     public const string AssetAlreadyDisposed = Domain.Entities.Asset.AlreadyDisposedCode;
 
+    // Maintenance
+    public const string WorkOrderNotFound = "work_order.not_found";
+    public const string WorkOrderInvalidTransition = Domain.Entities.WorkOrder.InvalidTransitionCode;
+    public const string WorkOrderApprovalRequired = "work_order.approval_required";
+    public const string WorkOrderNotAssignee = "work_order.not_assignee";
+    public const string WorkOrderSelfVerification = "work_order.self_verification";
+    public const string WorkOrderTasksIncomplete = "work_order.tasks_incomplete";
+    public const string WorkOrderNotEditable = "work_order.not_editable";
+    public const string WorkOrderInvalidAssignee = "work_order.invalid_assignee";
+    public const string ReasonRequired = "validation.reason_required";
+    public const string MaintenancePlanNotFound = "maintenance_plan.not_found";
+    public const string MaintenancePlanInvalidTarget = "maintenance_plan.invalid_target";
+
     // Rules
     public const string SystemRoleImmutable = "role.system_role_immutable";
     public const string RoleInUse = "role.in_use";
