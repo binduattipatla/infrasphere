@@ -224,6 +224,17 @@ public sealed class FakeAssetRepository : IAssetRepository
     public Task<bool> BarcodeExistsAsync(string barcode, Guid? excludingAssetId, CancellationToken cancellationToken = default) =>
         Task.FromResult(_store.Assets.Any(a => a.Barcode == barcode && a.Id != excludingAssetId));
 
+    public Task<IReadOnlyList<Asset>> ListMaintainableAsync(Guid siteId, string categoryPath, CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<Asset>>(_store.Assets
+            .Where(a => a.SiteId == siteId && a.CanBeMaintained)
+            .Where(a =>
+            {
+                var path = _store.Categories.First(c => c.Id == a.CategoryId).Path;
+                return path == categoryPath || path.StartsWith(categoryPath + AssetCategory.PathSeparator, StringComparison.Ordinal);
+            })
+            .OrderBy(a => a.AssetTag, StringComparer.Ordinal)
+            .ToList());
+
     public Task<bool> HasActiveComponentsAsync(Guid assetId, CancellationToken cancellationToken = default) =>
         Task.FromResult(_store.Assets.Any(a => a.ParentAssetId == assetId && !a.IsRetired));
 

@@ -1,3 +1,4 @@
+using InfraSphere.Application.Common;
 using InfraSphere.Application.Services;
 using InfraSphere.Domain.Constants;
 using InfraSphere.Domain.Entities;
@@ -34,7 +35,45 @@ public sealed class AssetTestHarness
     {
         Store = new FakeStore().SeedCatalogue();
         AssetStore = new FakeAssetStore(Store);
+        MaintenanceStore = new FakeMaintenanceStore(AssetStore);
     }
+
+    public FakeMaintenanceStore MaintenanceStore { get; }
+
+    public MaintenanceOptions MaintenanceOptions { get; } = new() { ApprovalThreshold = 5000m };
+
+    public WorkOrderService WorkOrders => new(
+        new FakeWorkOrderRepository(MaintenanceStore),
+        new FakeAssetRepository(AssetStore),
+        new FakeLocationRepository(AssetStore),
+        new FakeSiteRepository(Store),
+        new FakeAssigneeDirectory(Store),
+        Scope(),
+        new FakeUnitOfWork(Store),
+        Clock,
+        new FakeAuditLogger(Store),
+        CurrentUser,
+        MaintenanceOptions,
+        new FakeVendorAccess(MaintenanceStore, CurrentUser));
+
+    public PpmGenerator Generator => new(
+        new FakeMaintenancePlanRepository(MaintenanceStore),
+        new FakeWorkOrderRepository(MaintenanceStore),
+        new FakeAssetRepository(AssetStore),
+        new FakeAssetCategoryRepository(AssetStore),
+        new FakeUnitOfWork(Store));
+
+    public MaintenancePlanService Plans => new(
+        new FakeMaintenancePlanRepository(MaintenanceStore),
+        new FakeAssetRepository(AssetStore),
+        new FakeAssetCategoryRepository(AssetStore),
+        new FakeSiteRepository(Store),
+        Scope(),
+        Generator,
+        new FakeUnitOfWork(Store),
+        Clock,
+        new FakeAuditLogger(Store),
+        CurrentUser);
 
     public FakeStore Store { get; }
 
@@ -90,6 +129,43 @@ public sealed class AssetTestHarness
         CurrentUser.Email = user.Email;
         CurrentUser.Permissions = AssetPermissions;
         return user;
+    }
+
+    /// <summary>
+    /// Acts as a real user holding <paramref name="role"/>, at <paramref name="sites"/>. The
+    /// user is in the store with that role, so they are also a valid assignee if the role
+    /// can complete maintenance.
+    /// </summary>
+    public User ActingAsRole(string role, params Site[] sites)
+    {
+        var user = GivenUserWithRole(role, sites);
+        ActAs(user);
+        return user;
+    }
+
+    /// <summary>A user holding <paramref name="role"/>, assigned to <paramref name="sites"/>, without signing in as them.</summary>
+    public User GivenUserWithRole(string role, params Site[] sites)
+    {
+        var user = Store.AddUser($"{role.Replace(' ', '.').ToLowerInvariant()}{Store.Users.Count}@infrasphere.io", "unused", role);
+        user.PrimarySiteId = sites.FirstOrDefault()?.Id;
+        foreach (var site in sites.Skip(1))
+        {
+            user.UserSites.Add(new UserSite { UserId = user.Id, SiteId = site.Id, User = user, Site = site });
+        }
+
+        return user;
+    }
+
+    /// <summary>Switches the current identity to <paramref name="user"/>, with their roles' permissions.</summary>
+    public void ActAs(User user)
+    {
+        CurrentUser.UserId = user.Id;
+        CurrentUser.Email = user.Email;
+        CurrentUser.Permissions = user.UserRoles
+            .SelectMany(ur => ur.Role.RolePermissions)
+            .Select(rp => rp.Permission.Name)
+            .Distinct()
+            .ToArray();
     }
 
     /// <summary>Acts as someone holding every asset permission and <c>platform.global_scope</c>.</summary>

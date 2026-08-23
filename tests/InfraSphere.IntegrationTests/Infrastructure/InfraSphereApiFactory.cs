@@ -76,6 +76,9 @@ public sealed class InfraSphereApiFactory : WebApplicationFactory<Program>, IAsy
         SetSetting("Jwt__SigningKey", "integration-tests-only-signing-key-0123456789abcdef");
         SetSetting("Seed__AdministratorEmail", AdminEmail);
         SetSetting("Seed__AdministratorPassword", AdminPassword);
+        // Tests raise planned work explicitly through the endpoint; a timer firing in the
+        // middle of one would make counts depend on when it ran.
+        SetSetting("Maintenance__SchedulerEnabled", "false");
 
         // Revocation is asserted on the very next request, so the stamp is never cached.
         SetSetting("Auth__SecurityStampCacheDuration", "00:00:00");
