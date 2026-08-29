@@ -13,6 +13,10 @@ import { AssetCategoriesPage } from '@/pages/assets/AssetCategoriesPage'
 import { AssetDetailPage } from '@/pages/assets/AssetDetailPage'
 import { AssetFormPage } from '@/pages/assets/AssetFormPage'
 import { AssetsPage } from '@/pages/assets/AssetsPage'
+import { MaintenancePlanFormPage, MaintenancePlansPage } from '@/pages/maintenance/MaintenancePlansPage'
+import { WorkOrderDetailPage } from '@/pages/maintenance/WorkOrderDetailPage'
+import { WorkOrderFormPage } from '@/pages/maintenance/WorkOrderFormPage'
+import { WorkOrdersPage } from '@/pages/maintenance/WorkOrdersPage'
 import { ForgotPasswordPage } from '@/pages/ForgotPasswordPage'
 import { LoginPage } from '@/pages/LoginPage'
 import { OverviewPage } from '@/pages/OverviewPage'
@@ -58,7 +62,19 @@ export function App() {
           </Route>
 
           <Route element={<ProtectedRoute anyOf={[Permissions.maintenance.read]} />}>
-            <Route path="/maintenance" element={<PlaceholderPage title="Maintenance" sprint="Sprint 3" />} />
+            <Route path="/maintenance" element={<WorkOrdersPage />} />
+            <Route path="/maintenance/work-orders/:id" element={<WorkOrderDetailPage />} />
+            <Route path="/maintenance/plans" element={<MaintenancePlansPage />} />
+            <Route path="/maintenance/plans/:id" element={<MaintenancePlanFormPage />} />
+          </Route>
+
+          <Route element={<ProtectedRoute anyOf={[Permissions.maintenance.create]} />}>
+            <Route path="/maintenance/new" element={<WorkOrderFormPage />} />
+            <Route path="/maintenance/work-orders/:id/edit" element={<WorkOrderFormPage />} />
+          </Route>
+
+          <Route element={<ProtectedRoute anyOf={[Permissions.maintenance.managePpm]} />}>
+            <Route path="/maintenance/plans/new" element={<MaintenancePlanFormPage />} />
           </Route>
 
           <Route element={<ProtectedRoute anyOf={[Permissions.vendors.read]} />}>

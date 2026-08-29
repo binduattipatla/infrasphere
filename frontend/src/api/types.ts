@@ -477,3 +477,246 @@ export interface PermissionModule {
   module: string
   permissions: PermissionInfo[]
 }
+
+// ---------------------------------------------------------------------------
+// Maintenance
+// ---------------------------------------------------------------------------
+
+export const WORK_ORDER_STATUSES = [
+  'Draft',
+  'Approved',
+  'Assigned',
+  'InProgress',
+  'OnHold',
+  'Completed',
+  'Verified',
+  'Closed',
+  'Cancelled',
+] as const
+export type WorkOrderStatus = (typeof WORK_ORDER_STATUSES)[number]
+
+export const WORK_ORDER_PRIORITIES = ['Low', 'Medium', 'High', 'Urgent'] as const
+export type WorkOrderPriority = (typeof WORK_ORDER_PRIORITIES)[number]
+
+export const WORK_ORDER_TYPES = ['Reactive', 'Preventive', 'Corrective', 'Inspection'] as const
+export type WorkOrderType = (typeof WORK_ORDER_TYPES)[number]
+
+export type WorkOrderAction =
+  | 'Approve'
+  | 'Reject'
+  | 'Assign'
+  | 'Start'
+  | 'Hold'
+  | 'Resume'
+  | 'Complete'
+  | 'Verify'
+  | 'Reopen'
+  | 'Close'
+  | 'Cancel'
+
+export type WorkOrderLogType = 'Note' | 'Labour' | 'Part' | 'StatusChange' | 'Assignment'
+
+export const RECURRENCE_UNITS = ['Day', 'Week', 'Month', 'Year'] as const
+export type RecurrenceUnit = (typeof RECURRENCE_UNITS)[number]
+
+export interface WorkOrderSummary {
+  id: string
+  reference: string
+  title: string
+  type: WorkOrderType
+  priority: WorkOrderPriority
+  status: WorkOrderStatus
+  siteId: string
+  siteCode: string
+  assetId?: string
+  assetTag?: string
+  assetName?: string
+  locationName?: string
+  assignedToUserId?: string
+  assignedToName?: string
+  assignedVendorId?: string
+  assignedVendorName?: string
+  dueAtUtc?: string
+  isOverdue: boolean
+  createdAtUtc: string
+}
+
+export interface WorkOrderTask {
+  id: string
+  sequence: number
+  description: string
+  isDone: boolean
+  doneAtUtc?: string
+}
+
+export interface WorkOrderLog {
+  id: number
+  type: WorkOrderLogType
+  createdAtUtc: string
+  actorEmail?: string
+  notes?: string
+  labourMinutes?: number
+  partDescription?: string
+  quantity?: number
+  unitCost?: number
+  cost?: number
+  fromStatus?: WorkOrderStatus
+  toStatus?: WorkOrderStatus
+}
+
+export interface WorkOrderApproval {
+  id: string
+  decision: 'Approved' | 'Rejected'
+  amount?: number
+  notes?: string
+  actorEmail?: string
+  decidedAtUtc: string
+}
+
+export interface WorkOrderDetail extends Omit<WorkOrderSummary, 'siteCode' | 'locationName'> {
+  description?: string
+  siteCode: string
+  siteName: string
+  locationId?: string
+  locationPath?: string
+  requestedByName?: string
+  estimatedCost?: number
+  currencyCode?: string
+  actualCost: number
+  labourMinutes: number
+  maintenancePlanId?: string
+  maintenancePlanName?: string
+  plannedFor?: string
+  serviceRequestId?: string
+  approvedAtUtc?: string
+  assignedAtUtc?: string
+  startedAtUtc?: string
+  completedAtUtc?: string
+  completionNotes?: string
+  verifiedAtUtc?: string
+  closedAtUtc?: string
+  cancelledAtUtc?: string
+  cancellationReason?: string
+  requiresApproval: boolean
+  updatedAtUtc?: string
+  version: number
+  tasks: WorkOrderTask[]
+  logs: WorkOrderLog[]
+  approvals: WorkOrderApproval[]
+  /** What the caller may do next. The page offers these and nothing else. */
+  availableActions: WorkOrderAction[]
+  canLogWork: boolean
+}
+
+export interface CreateWorkOrderRequest {
+  title: string
+  description?: string | null
+  type: WorkOrderType
+  priority: WorkOrderPriority
+  siteId: string
+  assetId?: string | null
+  locationId?: string | null
+  dueAtUtc?: string | null
+  estimatedCost?: number | null
+  currencyCode?: string | null
+  serviceRequestId?: string | null
+}
+
+export interface UpdateWorkOrderRequest {
+  title: string
+  description?: string | null
+  priority: WorkOrderPriority
+  dueAtUtc?: string | null
+  estimatedCost?: number | null
+  currencyCode?: string | null
+  version: number
+}
+
+export interface WorkOrderActionRequest {
+  notes?: string | null
+  assigneeUserId?: string | null
+  vendorId?: string | null
+}
+
+export interface AddWorkOrderLogRequest {
+  type: 'Note' | 'Labour' | 'Part'
+  notes?: string | null
+  labourMinutes?: number | null
+  partDescription?: string | null
+  quantity?: number | null
+  unitCost?: number | null
+  cost?: number | null
+}
+
+export interface WorkOrderSearchQuery {
+  search?: string
+  siteId?: string
+  assetId?: string
+  status?: WorkOrderStatus
+  priority?: WorkOrderPriority
+  type?: WorkOrderType
+  assignedToMe?: boolean
+  overdueOnly?: boolean
+  includeClosed?: boolean
+  page?: number
+  pageSize?: number
+  sortBy?: 'number' | 'dueAt' | 'priority' | 'status' | 'createdAt'
+  sortDescending?: boolean
+}
+
+export interface Assignee {
+  id: string
+  fullName: string
+  email: string
+  jobTitle?: string
+  openWorkOrders: number
+}
+
+export interface MaintenancePlan {
+  id: string
+  name: string
+  instructions?: string
+  siteId: string
+  siteCode: string
+  assetId?: string
+  assetTag?: string
+  categoryId?: string
+  categoryName?: string
+  intervalUnit: RecurrenceUnit
+  intervalValue: number
+  nextDueOn: string
+  leadDays: number
+  priority: WorkOrderPriority
+  estimatedMinutes?: number
+  isActive: boolean
+  lastGeneratedAtUtc?: string
+  tasks: string[]
+}
+
+export interface MaintenancePlanFields {
+  name: string
+  instructions?: string | null
+  intervalUnit: RecurrenceUnit
+  intervalValue: number
+  nextDueOn: string
+  leadDays: number
+  priority: WorkOrderPriority
+  estimatedMinutes?: number | null
+  tasks: string[]
+}
+
+export interface CreateMaintenancePlanRequest extends MaintenancePlanFields {
+  siteId: string
+  assetId?: string | null
+  categoryId?: string | null
+}
+
+export interface UpdateMaintenancePlanRequest extends MaintenancePlanFields {
+  isActive: boolean
+}
+
+export interface PpmGenerationResult {
+  plansProcessed: number
+  workOrdersCreated: number
+  dueDatesSkipped: number
+}

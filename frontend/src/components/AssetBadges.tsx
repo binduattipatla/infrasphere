@@ -1,4 +1,4 @@
-import type { AssetCriticality, AssetStatus, UserStatus } from '@/api/types'
+import type { AssetCriticality, AssetStatus, UserStatus, WorkOrderPriority, WorkOrderStatus } from '@/api/types'
 import { Badge, humanize } from './Ui'
 import type { BadgeTone } from './Ui'
 
@@ -35,4 +35,31 @@ export function CriticalityBadge({ criticality }: { criticality: AssetCriticalit
 
 export function UserStatusBadge({ status }: { status: UserStatus }) {
   return <Badge tone={USER_STATUS_TONES[status]}>{humanize(status)}</Badge>
+}
+
+const WORK_ORDER_STATUS_TONES: Record<WorkOrderStatus, BadgeTone> = {
+  Draft: 'neutral',
+  Approved: 'info',
+  Assigned: 'info',
+  InProgress: 'warning',
+  OnHold: 'warning',
+  Completed: 'success',
+  Verified: 'success',
+  Closed: 'neutral',
+  Cancelled: 'neutral',
+}
+
+const PRIORITY_TONES: Record<WorkOrderPriority, BadgeTone> = {
+  Low: 'neutral',
+  Medium: 'info',
+  High: 'warning',
+  Urgent: 'danger',
+}
+
+export function WorkOrderStatusBadge({ status }: { status: WorkOrderStatus }) {
+  return <Badge tone={WORK_ORDER_STATUS_TONES[status]}>{humanize(status)}</Badge>
+}
+
+export function PriorityBadge({ priority }: { priority: WorkOrderPriority }) {
+  return <Badge tone={PRIORITY_TONES[priority]}>{priority}</Badge>
 }

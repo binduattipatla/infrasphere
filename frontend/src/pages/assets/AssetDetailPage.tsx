@@ -72,6 +72,16 @@ export function AssetDetailPage() {
         }
         actions={
           <>
+            {hasPermission(Permissions.maintenance.read) && (
+              <Link className="button button--ghost" to={`/maintenance?assetId=${a.id}&includeClosed=true`}>
+                Work orders
+              </Link>
+            )}
+            {hasPermission(Permissions.maintenance.create) && !retired && (
+              <Link className="button button--ghost" to={`/maintenance/new?assetId=${a.id}`}>
+                Raise work order
+              </Link>
+            )}
             {canUpdate && (
               <Link className="button button--ghost" to={`/assets/${a.id}/edit`}>
                 Edit
