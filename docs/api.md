@@ -330,3 +330,72 @@ maintain it.
 | `asset.already_retired`, `asset.already_disposed` | 409 | |
 | `asset.no_change` | 400 | A move to where the asset already is |
 | `conflict.concurrent_update` | 409 | See above |
+
+---
+
+## Maintenance
+
+Under `/maintenance`. Work orders are **site-scoped** like assets; a vendor user sees only
+work assigned to their vendor.
+
+### Work orders
+
+| Method | Path | Permission | |
+|---|---|---|---|
+| `GET` | `/maintenance/work-orders` | `maintenance.read` | Paged queue. Query: `search` (title, description or `WO-000123`), `siteId`, `assetId`, `status`, `priority`, `type`, `assignedToUserId`, `assignedToMe`, `overdueOnly`, `includeClosed`, `page`, `pageSize`, `sortBy` (`number`, `dueAt`, `priority`, `status`, `createdAt`), `sortDescending` |
+| `GET` | `/maintenance/work-orders/{id}` | `maintenance.read` | With checklist, log, approvals, costs, and `availableActions` — what the caller may do next |
+| `POST` | `/maintenance/work-orders` | `maintenance.create` | `201`, as `Draft`. `Preventive` is refused: plans raise those |
+| `PUT` | `/maintenance/work-orders/{id}` | `maintenance.create` | While `Draft` or `Approved`. `version` required; an approved estimate is fixed |
+| `POST` | `/maintenance/work-orders/{id}/logs` | `maintenance.complete` | `{ "type": "Note" \| "Labour" \| "Part", … }`. A part's cost is quantity × unit cost |
+| `PUT` | `/maintenance/work-orders/{id}/tasks/{taskId}` | `maintenance.complete` | `{ "isDone": true }` |
+| `GET` | `/maintenance/assignees?siteId=` | `maintenance.assign` | Who can take work at the site, with their open workload |
+
+### The state machine
+
+Each move is its own `POST /maintenance/work-orders/{id}/<action>`, taking
+`{ "notes": "…", "assigneeUserId": "…", "vendorId": "…" }` where relevant.
+
+```
+Draft ──approve──► Approved ──assign──► Assigned ──start──► InProgress ──complete──► Completed ──verify──► Verified ──close──► Closed
+  │                                        ▲                 │    ▲                      │
+  └──assign (estimate ≤ threshold)─────────┘            hold │    │ resume               └──reopen──► InProgress
+                                                             ▼    │
+                                                            OnHold
+Draft ──reject──► Cancelled        Draft · Approved · Assigned · InProgress · OnHold ──cancel──► Cancelled
+```
+
+| Action | Permission | Rules |
+|---|---|---|
+| `approve`, `reject` | `maintenance.approve` | Recorded as an approval with the amount. `reject` needs `notes` |
+| `assign` | `maintenance.assign` | A draft above `Maintenance:ApprovalThreshold` (5,000) must be approved first. The assignee must hold `maintenance.complete` and be able to act at the site. Also reassigns |
+| `start`, `hold`, `resume`, `complete` | `maintenance.complete` | Only the assignee — or someone holding `maintenance.assign`. `hold` needs `notes`. `complete` needs every checklist item done, and adds a `Serviced` event to the asset's history |
+| `verify`, `reopen`, `close` | `maintenance.approve` | Nobody verifies their own work. `reopen` needs `notes` |
+| `cancel` | `maintenance.assign` | Needs `notes` |
+
+| Code | Status | |
+|---|---|---|
+| `work_order.not_found` | 404 | Also for a work order outside the caller's scope |
+| `work_order.invalid_transition` | 409 | Not a move the table allows from the current status |
+| `work_order.approval_required` | 409 | |
+| `work_order.invalid_assignee` | 400 | |
+| `work_order.not_assignee` | 403 | |
+| `work_order.self_verification` | 403 | |
+| `work_order.tasks_incomplete` | 409 | |
+| `work_order.not_editable` | 409 | Work has started, or the approved estimate would change |
+| `validation.reason_required` | 400 | |
+
+### Plans
+
+| Method | Path | Permission | |
+|---|---|---|---|
+| `GET` | `/maintenance/plans` | `maintenance.read` | Ordered by next due date. `siteId` to filter |
+| `GET` | `/maintenance/plans/{id}` | `maintenance.read` | |
+| `POST` | `/maintenance/plans` | `maintenance.manage_ppm` | Exactly one of `assetId` and `categoryId`. `tasks` is the checklist, in order |
+| `PUT` | `/maintenance/plans/{id}` | `maintenance.manage_ppm` | Replaces the checklist. `isActive: false` pauses the plan |
+| `POST` | `/maintenance/plans/generate` | `maintenance.manage_ppm` | Raises due work now, for plans in the caller's scope |
+
+Due work is also raised by a scheduler in the API process every
+`Maintenance:SchedulerInterval` (an hour). A plan is due when its `nextDueOn`, less
+`leadDays`, is on or before today **at the site**. Generation is idempotent — a unique index
+on plan, asset and due date — so running it twice, or in two instances, raises each job
+once. A plan that missed several due dates raises one job, for the latest.

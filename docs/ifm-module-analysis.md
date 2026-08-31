@@ -89,7 +89,11 @@ catalogue — all present.
 
 ---
 
-## Maintenance — *Sprint 3*
+## Maintenance — *Sprint 3* (built)
+
+Built as analysed: see the Maintenance section of [`api.md`](api.md). The state machine
+is the table `WorkOrder.Transitions`; PPM generation is `PpmGenerator`, run by
+`PpmScheduler`.
 
 **Purpose.** Planned preventive maintenance (PPM) and reactive work. The module the
 facilities team actually lives in.

@@ -1,7 +1,8 @@
 -- =====================================================================
 --  InfraSphere — Integrated Facilities Management Platform
 --  Sprint 1: Identity, Authentication & Role-Based Access Control
---  Sprint 2 foundation: the asset master (at the end of this file)
+--  Sprint 2 foundation: the asset master
+--  Sprint 3: maintenance — work orders and planned maintenance
 --
 --  Reference DDL for the PostgreSQL schema produced by the EF Core model
 --  in src/InfraSphere.Infrastructure/Persistence.
@@ -10,6 +11,7 @@
 --  source of truth is EF Core Migrations:
 --      Persistence/Migrations/*_InitialCreate.cs
 --      Persistence/Migrations/*_AddAssetMaster.cs
+--      Persistence/Migrations/*_AddMaintenance.cs
 --  applied with: dotnet ef database update
 --  Keep this file in step with the model when the schema changes.
 --
@@ -773,5 +775,197 @@ CREATE TABLE meter_readings (
 -- import delivered twice must not double-count.
 CREATE UNIQUE INDEX ix_meter_readings_meter_id_read_at_utc ON meter_readings (meter_id, read_at_utc DESC);
 CREATE INDEX ix_meter_readings_recorded_by_user_id ON meter_readings (recorded_by_user_id);
+
+-- =====================================================================
+--  Sprint 3 — Maintenance
+--
+--  Work orders and the plans that raise preventive work. The status
+--  column is moved only by the state machine in WorkOrder.Transitions;
+--  the CHECKs here keep a status and its timestamps from disagreeing
+--  for everything that is not that code.
+-- =====================================================================
+
+-- ---------------------------------------------------------------------
+-- maintenance_plans
+-- A PPM schedule against one asset, or every in-service asset of a
+-- category at a site. next_due_on is site-local.
+-- ---------------------------------------------------------------------
+CREATE TABLE maintenance_plans (
+    id                      uuid            PRIMARY KEY,
+    name                    varchar(200)    NOT NULL,
+    instructions            varchar(4000)   NULL,
+    site_id                 uuid            NOT NULL,
+    asset_id                uuid            NULL,
+    category_id             uuid            NULL,
+    interval_unit           smallint        NOT NULL,
+    interval_value          integer         NOT NULL,
+    next_due_on             date            NOT NULL,
+    lead_days               integer         NOT NULL,
+    priority                smallint        NOT NULL,
+    estimated_minutes       integer         NULL,
+    is_active               boolean         NOT NULL,
+    last_generated_at_utc   timestamptz     NULL,
+    created_at_utc          timestamptz     NOT NULL,
+    updated_at_utc          timestamptz     NULL,
+    CONSTRAINT fk_maintenance_plans_site     FOREIGN KEY (site_id)     REFERENCES sites (id)            ON DELETE RESTRICT,
+    CONSTRAINT fk_maintenance_plans_asset    FOREIGN KEY (asset_id)    REFERENCES assets (id)           ON DELETE RESTRICT,
+    CONSTRAINT fk_maintenance_plans_category FOREIGN KEY (category_id) REFERENCES asset_categories (id) ON DELETE RESTRICT,
+    CONSTRAINT ck_maintenance_plans_one_target           CHECK ((asset_id IS NULL) <> (category_id IS NULL)),
+    CONSTRAINT ck_maintenance_plans_interval_unit_range  CHECK (interval_unit BETWEEN 0 AND 3),
+    CONSTRAINT ck_maintenance_plans_interval_positive    CHECK (interval_value > 0),
+    CONSTRAINT ck_maintenance_plans_lead_days_non_negative CHECK (lead_days >= 0),
+    CONSTRAINT ck_maintenance_plans_priority_range       CHECK (priority BETWEEN 0 AND 3)
+);
+
+-- The scheduler's query: active plans by due date.
+CREATE INDEX ix_maintenance_plans_is_active_next_due_on ON maintenance_plans (is_active, next_due_on);
+CREATE INDEX ix_maintenance_plans_site_id     ON maintenance_plans (site_id);
+CREATE INDEX ix_maintenance_plans_asset_id    ON maintenance_plans (asset_id);
+CREATE INDEX ix_maintenance_plans_category_id ON maintenance_plans (category_id);
+
+CREATE TABLE maintenance_tasks (
+    id                      uuid            PRIMARY KEY,
+    maintenance_plan_id     uuid            NOT NULL,
+    sequence                integer         NOT NULL,
+    description             varchar(500)    NOT NULL,
+    CONSTRAINT fk_maintenance_tasks_plan FOREIGN KEY (maintenance_plan_id) REFERENCES maintenance_plans (id) ON DELETE CASCADE
+);
+
+CREATE INDEX ix_maintenance_tasks_plan_id_sequence ON maintenance_tasks (maintenance_plan_id, sequence);
+
+-- ---------------------------------------------------------------------
+-- work_orders
+-- number is an identity column, shown as WO-000123. assigned_vendor_id
+-- and service_request_id gain their foreign keys in Sprints 4 and 5.
+-- ---------------------------------------------------------------------
+CREATE TABLE work_orders (
+    id                      uuid            PRIMARY KEY,
+    number                  bigint          GENERATED ALWAYS AS IDENTITY,
+    type                    smallint        NOT NULL,
+    priority                smallint        NOT NULL,
+    status                  smallint        NOT NULL,
+    title                   varchar(200)    NOT NULL,
+    description             varchar(4000)   NULL,
+    site_id                 uuid            NOT NULL,
+    asset_id                uuid            NULL,
+    location_id             uuid            NULL,
+    requested_by_user_id    uuid            NULL,
+    assigned_to_user_id     uuid            NULL,
+    assigned_vendor_id      uuid            NULL,
+    due_at_utc              timestamptz     NULL,
+    estimated_cost          numeric(18,2)   NULL,
+    currency_code           char(3)         NULL,
+    maintenance_plan_id     uuid            NULL,
+    planned_for             date            NULL,
+    service_request_id      uuid            NULL,
+    approved_at_utc         timestamptz     NULL,
+    approved_by_user_id     uuid            NULL,
+    assigned_at_utc         timestamptz     NULL,
+    started_at_utc          timestamptz     NULL,
+    completed_at_utc        timestamptz     NULL,
+    completed_by_user_id    uuid            NULL,
+    completion_notes        varchar(4000)   NULL,
+    verified_at_utc         timestamptz     NULL,
+    verified_by_user_id     uuid            NULL,
+    closed_at_utc           timestamptz     NULL,
+    cancelled_at_utc        timestamptz     NULL,
+    cancellation_reason     varchar(400)    NULL,
+    created_at_utc          timestamptz     NOT NULL,
+    updated_at_utc          timestamptz     NULL,
+    CONSTRAINT fk_work_orders_site             FOREIGN KEY (site_id)              REFERENCES sites (id)              ON DELETE RESTRICT,
+    CONSTRAINT fk_work_orders_asset            FOREIGN KEY (asset_id)             REFERENCES assets (id)             ON DELETE RESTRICT,
+    CONSTRAINT fk_work_orders_location_same_site FOREIGN KEY (location_id, site_id) REFERENCES locations (id, site_id) ON DELETE RESTRICT,
+    CONSTRAINT fk_work_orders_maintenance_plan FOREIGN KEY (maintenance_plan_id)  REFERENCES maintenance_plans (id)  ON DELETE RESTRICT,
+    CONSTRAINT fk_work_orders_requested_by     FOREIGN KEY (requested_by_user_id) REFERENCES users (id) ON DELETE SET NULL,
+    CONSTRAINT fk_work_orders_assigned_to      FOREIGN KEY (assigned_to_user_id)  REFERENCES users (id) ON DELETE SET NULL,
+    CONSTRAINT fk_work_orders_approved_by      FOREIGN KEY (approved_by_user_id)  REFERENCES users (id) ON DELETE SET NULL,
+    CONSTRAINT fk_work_orders_completed_by     FOREIGN KEY (completed_by_user_id) REFERENCES users (id) ON DELETE SET NULL,
+    CONSTRAINT fk_work_orders_verified_by      FOREIGN KEY (verified_by_user_id)  REFERENCES users (id) ON DELETE SET NULL,
+    CONSTRAINT ck_work_orders_type_range     CHECK (type BETWEEN 0 AND 3),
+    CONSTRAINT ck_work_orders_priority_range CHECK (priority BETWEEN 0 AND 3),
+    CONSTRAINT ck_work_orders_status_range   CHECK (status BETWEEN 0 AND 8),
+    CONSTRAINT ck_work_orders_estimated_cost_non_negative CHECK (estimated_cost IS NULL OR estimated_cost >= 0),
+    CONSTRAINT ck_work_orders_cost_has_currency CHECK (estimated_cost IS NULL OR currency_code IS NOT NULL),
+    CONSTRAINT ck_work_orders_plan_has_date     CHECK ((maintenance_plan_id IS NULL) = (planned_for IS NULL)),
+    CONSTRAINT ck_work_orders_cancelled_has_date CHECK (status <> 8 OR cancelled_at_utc IS NOT NULL),
+    CONSTRAINT ck_work_orders_completed_has_date CHECK (status NOT IN (5, 6, 7) OR completed_at_utc IS NOT NULL)
+);
+
+CREATE UNIQUE INDEX ix_work_orders_number ON work_orders (number);
+-- The work queue's default view: one site, by status.
+CREATE INDEX ix_work_orders_site_id_status     ON work_orders (site_id, status);
+CREATE INDEX ix_work_orders_assigned_to_status ON work_orders (assigned_to_user_id, status);
+CREATE INDEX ix_work_orders_asset_id           ON work_orders (asset_id);
+CREATE INDEX ix_work_orders_location_id        ON work_orders (location_id, site_id);
+CREATE INDEX ix_work_orders_assigned_vendor_id ON work_orders (assigned_vendor_id);
+CREATE INDEX ix_work_orders_service_request_id ON work_orders (service_request_id);
+CREATE INDEX ix_work_orders_requested_by_user_id ON work_orders (requested_by_user_id);
+CREATE INDEX ix_work_orders_approved_by_user_id  ON work_orders (approved_by_user_id);
+CREATE INDEX ix_work_orders_completed_by_user_id ON work_orders (completed_by_user_id);
+CREATE INDEX ix_work_orders_verified_by_user_id  ON work_orders (verified_by_user_id);
+-- What makes PPM generation idempotent: one job per plan, asset and due
+-- date, however many times — or in however many instances — it runs.
+CREATE UNIQUE INDEX ix_work_orders_plan_asset_planned_for
+    ON work_orders (maintenance_plan_id, asset_id, planned_for)
+    WHERE maintenance_plan_id IS NOT NULL;
+
+CREATE TABLE work_order_tasks (
+    id                      uuid            PRIMARY KEY,
+    work_order_id           uuid            NOT NULL,
+    sequence                integer         NOT NULL,
+    description             varchar(500)    NOT NULL,
+    is_done                 boolean         NOT NULL,
+    done_at_utc             timestamptz     NULL,
+    done_by_user_id         uuid            NULL,
+    CONSTRAINT fk_work_order_tasks_work_order FOREIGN KEY (work_order_id)   REFERENCES work_orders (id) ON DELETE CASCADE,
+    CONSTRAINT fk_work_order_tasks_done_by    FOREIGN KEY (done_by_user_id) REFERENCES users (id)       ON DELETE SET NULL
+);
+
+CREATE INDEX ix_work_order_tasks_work_order_id_sequence ON work_order_tasks (work_order_id, sequence);
+CREATE INDEX ix_work_order_tasks_done_by_user_id ON work_order_tasks (done_by_user_id);
+
+-- Append-only. Status changes are written here by the service as they
+-- happen, so this is also the work order's history.
+CREATE TABLE work_order_logs (
+    id                      bigint          GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+    work_order_id           uuid            NOT NULL,
+    type                    smallint        NOT NULL,
+    created_at_utc          timestamptz     NOT NULL,
+    created_by_user_id      uuid            NULL,
+    actor_email             varchar(256)    NULL,
+    notes                   varchar(4000)   NULL,
+    labour_minutes          integer         NULL,
+    part_description        varchar(200)    NULL,
+    quantity                numeric(18,3)   NULL,
+    unit_cost               numeric(18,2)   NULL,
+    cost                    numeric(18,2)   NULL,
+    from_status             smallint        NULL,
+    to_status               smallint        NULL,
+    CONSTRAINT fk_work_order_logs_work_order FOREIGN KEY (work_order_id)      REFERENCES work_orders (id) ON DELETE CASCADE,
+    CONSTRAINT fk_work_order_logs_created_by FOREIGN KEY (created_by_user_id) REFERENCES users (id)       ON DELETE SET NULL,
+    CONSTRAINT ck_work_order_logs_type_range        CHECK (type BETWEEN 0 AND 4),
+    CONSTRAINT ck_work_order_logs_labour_positive   CHECK (labour_minutes IS NULL OR labour_minutes > 0),
+    CONSTRAINT ck_work_order_logs_cost_non_negative CHECK (cost IS NULL OR cost >= 0)
+);
+
+CREATE INDEX ix_work_order_logs_work_order_id_created_at_utc ON work_order_logs (work_order_id, created_at_utc);
+CREATE INDEX ix_work_order_logs_created_by_user_id ON work_order_logs (created_by_user_id);
+
+CREATE TABLE work_order_approvals (
+    id                      uuid            PRIMARY KEY,
+    work_order_id           uuid            NOT NULL,
+    decision                smallint        NOT NULL,
+    amount                  numeric(18,2)   NULL,
+    notes                   varchar(2000)   NULL,
+    decided_by_user_id      uuid            NULL,
+    actor_email             varchar(256)    NULL,
+    decided_at_utc          timestamptz     NOT NULL,
+    CONSTRAINT fk_work_order_approvals_work_order FOREIGN KEY (work_order_id)      REFERENCES work_orders (id) ON DELETE CASCADE,
+    CONSTRAINT fk_work_order_approvals_decided_by FOREIGN KEY (decided_by_user_id) REFERENCES users (id)       ON DELETE SET NULL,
+    CONSTRAINT ck_work_order_approvals_decision_range CHECK (decision BETWEEN 0 AND 1)
+);
+
+CREATE INDEX ix_work_order_approvals_work_order_id      ON work_order_approvals (work_order_id);
+CREATE INDEX ix_work_order_approvals_decided_by_user_id ON work_order_approvals (decided_by_user_id);
 
 COMMIT;

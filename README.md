@@ -148,6 +148,19 @@ Full reasoning in [`docs/architecture.md`](docs/architecture.md).
 - Not yet: document attachments and meter readings. Their tables exist; the endpoints
   need object storage and come with Maintenance
 
+**Maintenance** (Sprint 3)
+
+- Work orders with an explicit state machine — one transition table, one endpoint and one
+  permission per move, and a log entry for every one
+- Cost approval above a configurable threshold; the person who completed a job cannot
+  verify it; only the assignee (or a supervisor) works the job
+- Checklists, labour and parts logging, with actual cost and labour totals
+- Completed work appears on the asset's own history
+- Planned maintenance: plans against one asset or a whole category, raised by a scheduler
+  in site-local time, idempotent under a unique index
+- Screens: the work queue, the work order page (actions offered from what the server
+  allows), the plans list and editor
+
 **Administration screens** (Sprint 2)
 
 - Users: directory with filters and paging, create, profile and site scope, roles,
@@ -244,6 +257,9 @@ Everything below is read from `appsettings.json`, overridden by
 | `Serilog:WriteTo` | console + `logs/infrasphere-<date>.log` | The file is compact JSON, rolls daily, 14 kept. |
 | `Cors:AllowedOrigins` | `["http://localhost:5173"]` | Never wildcarded — the API allows credentials. |
 | `Seed:AdministratorEmail` / `Password` | empty | Used **only** when the users table is empty. |
+| `Maintenance:ApprovalThreshold` | `5000` | A draft estimated above this must be approved before assignment. |
+| `Maintenance:SchedulerEnabled` | `true` | Runs planned maintenance generation in this process. Turn off on all but one instance if you like; generation is idempotent either way. |
+| `Maintenance:SchedulerInterval` | `01:00:00` | How often due plans are checked. |
 
 Generate a signing key:
 
