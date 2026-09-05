@@ -111,6 +111,8 @@ public class WorkOrder : AuditableEntity
     /// <summary>The contractor doing the work, when it is not done in-house.</summary>
     public Guid? AssignedVendorId { get; set; }
 
+    public Vendor? AssignedVendor { get; set; }
+
     public DateTime? DueAtUtc { get; set; }
 
     public decimal? EstimatedCost { get; set; }

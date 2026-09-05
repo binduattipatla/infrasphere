@@ -47,4 +47,13 @@ public static class AuditEvents
     public const string WorkOrderVerified = "maintenance.work_order.verified";
     public const string WorkOrderCancelled = "maintenance.work_order.cancelled";
     public const string MaintenancePlanChanged = "maintenance.plan.changed";
+
+    // Vendors: who was onboarded, what was signed, and who was scored how.
+    public const string VendorCreated = "vendors.vendor.created";
+    public const string VendorUpdated = "vendors.vendor.updated";
+    public const string VendorContactLinked = "vendors.contact.account_linked";
+    public const string ContractCreated = "vendors.contract.created";
+    public const string ContractUpdated = "vendors.contract.updated";
+    public const string ContractTerminated = "vendors.contract.terminated";
+    public const string VendorEvaluated = "vendors.vendor.evaluated";
 }

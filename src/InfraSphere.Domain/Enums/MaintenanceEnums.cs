@@ -88,3 +88,26 @@ public enum RecurrenceUnit : short
     Month = 2,
     Year = 3
 }
+
+public enum VendorStatus : short
+{
+    /// <summary>Being onboarded: not yet given work.</summary>
+    Prospective = 0,
+
+    Active = 1,
+
+    /// <summary>Temporarily barred from new work, e.g. pending an investigation.</summary>
+    Suspended = 2,
+
+    /// <summary>No longer used. History and evaluations are kept.</summary>
+    Inactive = 3
+}
+
+/// <summary>Computed from a contract's dates and termination, never stored.</summary>
+public enum ContractStatus : short
+{
+    Upcoming = 0,
+    Active = 1,
+    Expired = 2,
+    Terminated = 3
+}
