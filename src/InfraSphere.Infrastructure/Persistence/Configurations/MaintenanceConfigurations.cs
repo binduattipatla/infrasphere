@@ -86,6 +86,9 @@ public sealed class WorkOrderConfiguration : IEntityTypeConfiguration<WorkOrder>
         builder.HasOne(w => w.AssignedToUser).WithMany().HasForeignKey(w => w.AssignedToUserId)
             .OnDelete(DeleteBehavior.SetNull).HasConstraintName("fk_work_orders_assigned_to");
 
+        builder.HasOne(w => w.AssignedVendor).WithMany().HasForeignKey(w => w.AssignedVendorId)
+            .OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_work_orders_assigned_vendor");
+
         builder.HasOne<User>().WithMany().HasForeignKey(w => w.ApprovedByUserId)
             .OnDelete(DeleteBehavior.SetNull).HasConstraintName("fk_work_orders_approved_by");
 

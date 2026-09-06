@@ -74,6 +74,16 @@ public class InfraSphereDbContext : DbContext
 
     public DbSet<MaintenanceTask> MaintenanceTasks => Set<MaintenanceTask>();
 
+    public DbSet<Vendor> Vendors => Set<Vendor>();
+
+    public DbSet<VendorContact> VendorContacts => Set<VendorContact>();
+
+    public DbSet<Contract> Contracts => Set<Contract>();
+
+    public DbSet<ServiceLevelAgreement> ServiceLevelAgreements => Set<ServiceLevelAgreement>();
+
+    public DbSet<VendorEvaluation> VendorEvaluations => Set<VendorEvaluation>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);

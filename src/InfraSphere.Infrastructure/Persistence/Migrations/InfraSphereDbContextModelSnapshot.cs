@@ -590,6 +590,103 @@ namespace InfraSphere.Infrastructure.Persistence.Migrations
                     b.ToTable("audit_logs", (string)null);
                 });
 
+            modelBuilder.Entity("InfraSphere.Domain.Entities.Contract", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at_utc");
+
+                    b.Property<string>("CurrencyCode")
+                        .HasMaxLength(3)
+                        .HasColumnType("character(3)")
+                        .HasColumnName("currency_code")
+                        .IsFixedLength();
+
+                    b.Property<DateOnly>("EndsOn")
+                        .HasColumnType("date")
+                        .HasColumnName("ends_on");
+
+                    b.Property<string>("Reference")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("reference");
+
+                    b.Property<int>("RenewalNoticeDays")
+                        .HasColumnType("integer")
+                        .HasColumnName("renewal_notice_days");
+
+                    b.Property<string>("Scope")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("scope");
+
+                    b.Property<Guid?>("SiteId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("site_id");
+
+                    b.Property<DateOnly>("StartsOn")
+                        .HasColumnType("date")
+                        .HasColumnName("starts_on");
+
+                    b.Property<DateTime?>("TerminatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("terminated_at_utc");
+
+                    b.Property<string>("TerminationReason")
+                        .HasMaxLength(400)
+                        .HasColumnType("character varying(400)")
+                        .HasColumnName("termination_reason");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("title");
+
+                    b.Property<DateTime?>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at_utc");
+
+                    b.Property<decimal?>("Value")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("value");
+
+                    b.Property<Guid>("VendorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("vendor_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_contracts");
+
+                    b.HasIndex("Reference")
+                        .IsUnique()
+                        .HasDatabaseName("ix_contracts_reference");
+
+                    b.HasIndex("SiteId")
+                        .HasDatabaseName("ix_contracts_site_id");
+
+                    b.HasIndex("VendorId", "EndsOn")
+                        .HasDatabaseName("ix_contracts_vendor_id_ends_on");
+
+                    b.ToTable("contracts", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_contracts_dates_ordered", "ends_on >= starts_on");
+
+                            t.HasCheckConstraint("ck_contracts_renewal_notice_non_negative", "renewal_notice_days >= 0");
+
+                            t.HasCheckConstraint("ck_contracts_value_has_currency", "value IS NULL OR currency_code IS NOT NULL");
+
+                            t.HasCheckConstraint("ck_contracts_value_non_negative", "value IS NULL OR value >= 0");
+                        });
+                });
+
             modelBuilder.Entity("InfraSphere.Domain.Entities.Location", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1088,6 +1185,46 @@ namespace InfraSphere.Infrastructure.Persistence.Migrations
                     b.ToTable("role_permissions", (string)null);
                 });
 
+            modelBuilder.Entity("InfraSphere.Domain.Entities.ServiceLevelAgreement", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("ContractId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("contract_id");
+
+                    b.Property<short>("Priority")
+                        .HasColumnType("smallint")
+                        .HasColumnName("priority");
+
+                    b.Property<int>("ResolutionMinutes")
+                        .HasColumnType("integer")
+                        .HasColumnName("resolution_minutes");
+
+                    b.Property<int>("ResponseMinutes")
+                        .HasColumnType("integer")
+                        .HasColumnName("response_minutes");
+
+                    b.HasKey("Id")
+                        .HasName("pk_service_level_agreements");
+
+                    b.HasIndex("ContractId", "Priority")
+                        .IsUnique()
+                        .HasDatabaseName("ix_service_level_agreements_contract_id_priority");
+
+                    b.ToTable("service_level_agreements", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_service_level_agreements_priority_range", "priority BETWEEN 0 AND 3");
+
+                            t.HasCheckConstraint("ck_service_level_agreements_resolution_after_response", "resolution_minutes >= response_minutes");
+
+                            t.HasCheckConstraint("ck_service_level_agreements_response_positive", "response_minutes > 0");
+                        });
+                });
+
             modelBuilder.Entity("InfraSphere.Domain.Entities.Site", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1354,6 +1491,264 @@ namespace InfraSphere.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_user_sites_site_id");
 
                     b.ToTable("user_sites", (string)null);
+                });
+
+            modelBuilder.Entity("InfraSphere.Domain.Entities.Vendor", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("AddressLine1")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("address_line1");
+
+                    b.Property<string>("City")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("city");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("code");
+
+                    b.Property<string>("Country")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("country");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at_utc");
+
+                    b.Property<string>("Email")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("email");
+
+                    b.Property<DateOnly?>("InsuranceExpiresOn")
+                        .HasColumnType("date")
+                        .HasColumnName("insurance_expires_on");
+
+                    b.Property<string>("InsurancePolicyNumber")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("insurance_policy_number");
+
+                    b.Property<string>("InsuranceProvider")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("insurance_provider");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("notes");
+
+                    b.Property<string>("Phone")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("phone");
+
+                    b.Property<short>("Status")
+                        .HasColumnType("smallint")
+                        .HasColumnName("status");
+
+                    b.Property<string>("TaxNumber")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("tax_number");
+
+                    b.Property<string>("Trade")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("trade");
+
+                    b.Property<DateTime?>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at_utc");
+
+                    b.Property<string>("Website")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("website");
+
+                    b.HasKey("Id")
+                        .HasName("pk_vendors");
+
+                    b.HasIndex("Code")
+                        .IsUnique()
+                        .HasDatabaseName("ix_vendors_code");
+
+                    b.HasIndex("InsuranceExpiresOn")
+                        .HasDatabaseName("ix_vendors_insurance_expires_on")
+                        .HasFilter("insurance_expires_on IS NOT NULL");
+
+                    b.HasIndex("Status")
+                        .HasDatabaseName("ix_vendors_status");
+
+                    b.ToTable("vendors", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_vendors_status_range", "status BETWEEN 0 AND 3");
+                        });
+                });
+
+            modelBuilder.Entity("InfraSphere.Domain.Entities.VendorContact", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at_utc");
+
+                    b.Property<string>("Email")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("email");
+
+                    b.Property<bool>("IsPrimary")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_primary");
+
+                    b.Property<string>("JobTitle")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("job_title");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("Phone")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("phone");
+
+                    b.Property<DateTime?>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at_utc");
+
+                    b.Property<Guid?>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<Guid>("VendorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("vendor_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_vendor_contacts");
+
+                    b.HasIndex("UserId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_vendor_contacts_user_id")
+                        .HasFilter("user_id IS NOT NULL");
+
+                    b.HasIndex("VendorId")
+                        .HasDatabaseName("ix_vendor_contacts_vendor_id");
+
+                    b.ToTable("vendor_contacts", (string)null);
+                });
+
+            modelBuilder.Entity("InfraSphere.Domain.Entities.VendorEvaluation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("ActorEmail")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("actor_email");
+
+                    b.Property<string>("Comments")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("comments");
+
+                    b.Property<int>("CostScore")
+                        .HasColumnType("integer")
+                        .HasColumnName("cost_score");
+
+                    b.Property<DateTime>("EvaluatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("evaluated_at_utc");
+
+                    b.Property<Guid?>("EvaluatedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("evaluated_by_user_id");
+
+                    b.Property<DateOnly>("PeriodEnd")
+                        .HasColumnType("date")
+                        .HasColumnName("period_end");
+
+                    b.Property<DateOnly>("PeriodStart")
+                        .HasColumnType("date")
+                        .HasColumnName("period_start");
+
+                    b.Property<int>("QualityScore")
+                        .HasColumnType("integer")
+                        .HasColumnName("quality_score");
+
+                    b.Property<int>("SafetyScore")
+                        .HasColumnType("integer")
+                        .HasColumnName("safety_score");
+
+                    b.Property<int>("TimelinessScore")
+                        .HasColumnType("integer")
+                        .HasColumnName("timeliness_score");
+
+                    b.Property<Guid>("VendorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("vendor_id");
+
+                    b.Property<int>("WorkOrdersCompleted")
+                        .HasColumnType("integer")
+                        .HasColumnName("work_orders_completed");
+
+                    b.Property<int>("WorkOrdersOnTime")
+                        .HasColumnType("integer")
+                        .HasColumnName("work_orders_on_time");
+
+                    b.HasKey("Id")
+                        .HasName("pk_vendor_evaluations");
+
+                    b.HasIndex("EvaluatedByUserId")
+                        .HasDatabaseName("ix_vendor_evaluations_evaluated_by_user_id");
+
+                    b.HasIndex("VendorId", "PeriodEnd")
+                        .HasDatabaseName("ix_vendor_evaluations_vendor_id_period_end");
+
+                    b.ToTable("vendor_evaluations", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_vendor_evaluations_cost_score_range", "cost_score BETWEEN 1 AND 5");
+
+                            t.HasCheckConstraint("ck_vendor_evaluations_on_time_within_completed", "work_orders_on_time <= work_orders_completed");
+
+                            t.HasCheckConstraint("ck_vendor_evaluations_period_ordered", "period_end >= period_start");
+
+                            t.HasCheckConstraint("ck_vendor_evaluations_quality_score_range", "quality_score BETWEEN 1 AND 5");
+
+                            t.HasCheckConstraint("ck_vendor_evaluations_safety_score_range", "safety_score BETWEEN 1 AND 5");
+
+                            t.HasCheckConstraint("ck_vendor_evaluations_timeliness_score_range", "timeliness_score BETWEEN 1 AND 5");
+                        });
                 });
 
             modelBuilder.Entity("InfraSphere.Domain.Entities.WorkOrder", b =>
@@ -1890,6 +2285,26 @@ namespace InfraSphere.Infrastructure.Persistence.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("InfraSphere.Domain.Entities.Contract", b =>
+                {
+                    b.HasOne("InfraSphere.Domain.Entities.Site", "Site")
+                        .WithMany()
+                        .HasForeignKey("SiteId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_contracts_site");
+
+                    b.HasOne("InfraSphere.Domain.Entities.Vendor", "Vendor")
+                        .WithMany("Contracts")
+                        .HasForeignKey("VendorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_contracts_vendor");
+
+                    b.Navigation("Site");
+
+                    b.Navigation("Vendor");
+                });
+
             modelBuilder.Entity("InfraSphere.Domain.Entities.Location", b =>
                 {
                     b.HasOne("InfraSphere.Domain.Entities.Site", "Site")
@@ -2016,6 +2431,18 @@ namespace InfraSphere.Infrastructure.Persistence.Migrations
                     b.Navigation("Role");
                 });
 
+            modelBuilder.Entity("InfraSphere.Domain.Entities.ServiceLevelAgreement", b =>
+                {
+                    b.HasOne("InfraSphere.Domain.Entities.Contract", "Contract")
+                        .WithMany("ServiceLevels")
+                        .HasForeignKey("ContractId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_service_level_agreements_contract");
+
+                    b.Navigation("Contract");
+                });
+
             modelBuilder.Entity("InfraSphere.Domain.Entities.User", b =>
                 {
                     b.HasOne("InfraSphere.Domain.Entities.Site", "PrimarySite")
@@ -2077,6 +2504,46 @@ namespace InfraSphere.Infrastructure.Persistence.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("InfraSphere.Domain.Entities.VendorContact", b =>
+                {
+                    b.HasOne("InfraSphere.Domain.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_vendor_contacts_user");
+
+                    b.HasOne("InfraSphere.Domain.Entities.Vendor", "Vendor")
+                        .WithMany("Contacts")
+                        .HasForeignKey("VendorId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_vendor_contacts_vendor");
+
+                    b.Navigation("User");
+
+                    b.Navigation("Vendor");
+                });
+
+            modelBuilder.Entity("InfraSphere.Domain.Entities.VendorEvaluation", b =>
+                {
+                    b.HasOne("InfraSphere.Domain.Entities.User", "EvaluatedByUser")
+                        .WithMany()
+                        .HasForeignKey("EvaluatedByUserId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_vendor_evaluations_evaluated_by");
+
+                    b.HasOne("InfraSphere.Domain.Entities.Vendor", "Vendor")
+                        .WithMany("Evaluations")
+                        .HasForeignKey("VendorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_vendor_evaluations_vendor");
+
+                    b.Navigation("EvaluatedByUser");
+
+                    b.Navigation("Vendor");
+                });
+
             modelBuilder.Entity("InfraSphere.Domain.Entities.WorkOrder", b =>
                 {
                     b.HasOne("InfraSphere.Domain.Entities.User", null)
@@ -2096,6 +2563,12 @@ namespace InfraSphere.Infrastructure.Persistence.Migrations
                         .HasForeignKey("AssignedToUserId")
                         .OnDelete(DeleteBehavior.SetNull)
                         .HasConstraintName("fk_work_orders_assigned_to");
+
+                    b.HasOne("InfraSphere.Domain.Entities.Vendor", "AssignedVendor")
+                        .WithMany()
+                        .HasForeignKey("AssignedVendorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_work_orders_assigned_vendor");
 
                     b.HasOne("InfraSphere.Domain.Entities.User", null)
                         .WithMany()
@@ -2138,6 +2611,8 @@ namespace InfraSphere.Infrastructure.Persistence.Migrations
                     b.Navigation("Asset");
 
                     b.Navigation("AssignedToUser");
+
+                    b.Navigation("AssignedVendor");
 
                     b.Navigation("Location");
 
@@ -2229,6 +2704,11 @@ namespace InfraSphere.Infrastructure.Persistence.Migrations
                     b.Navigation("Readings");
                 });
 
+            modelBuilder.Entity("InfraSphere.Domain.Entities.Contract", b =>
+                {
+                    b.Navigation("ServiceLevels");
+                });
+
             modelBuilder.Entity("InfraSphere.Domain.Entities.Location", b =>
                 {
                     b.Navigation("Assets");
@@ -2269,6 +2749,15 @@ namespace InfraSphere.Infrastructure.Persistence.Migrations
                     b.Navigation("UserRoles");
 
                     b.Navigation("UserSites");
+                });
+
+            modelBuilder.Entity("InfraSphere.Domain.Entities.Vendor", b =>
+                {
+                    b.Navigation("Contacts");
+
+                    b.Navigation("Contracts");
+
+                    b.Navigation("Evaluations");
                 });
 
             modelBuilder.Entity("InfraSphere.Domain.Entities.WorkOrder", b =>

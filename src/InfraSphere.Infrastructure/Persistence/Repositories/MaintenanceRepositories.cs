@@ -243,9 +243,10 @@ public sealed class WorkOrderRepository : IWorkOrderRepository
     private async Task<string?> VendorNameAsync(Guid vendorId, CancellationToken cancellationToken) =>
         (await VendorNamesAsync(new[] { vendorId }, cancellationToken)).GetValueOrDefault(vendorId);
 
-    /// <summary>Overridden once the vendor register exists; until then there are no names to find.</summary>
     private Task<Dictionary<Guid, string>> VendorNamesAsync(IReadOnlyCollection<Guid> vendorIds, CancellationToken cancellationToken) =>
-        Task.FromResult(new Dictionary<Guid, string>());
+        _db.Vendors.AsNoTracking()
+            .Where(v => vendorIds.Contains(v.Id))
+            .ToDictionaryAsync(v => v.Id, v => v.Name, cancellationToken);
 }
 
 public sealed class MaintenancePlanRepository : IMaintenancePlanRepository
@@ -380,16 +381,4 @@ public sealed class AssigneeDirectory : IAssigneeDirectory
             (u.PrimarySiteId == siteId ||
              u.UserSites.Any(us => us.SiteId == siteId) ||
              u.UserRoles.Any(ur => ur.Role.RolePermissions.Any(rp => rp.Permission.Name == Permissions.Platform.GlobalScope))));
-}
-
-/// <summary>
-/// Stands in until the vendor register is built: nobody signs in as a vendor, and no
-/// vendor can be given work.
-/// </summary>
-public sealed class NoVendorAccess : IVendorAccess
-{
-    public Task<Guid?> GetCallerVendorIdAsync(CancellationToken cancellationToken = default) => Task.FromResult<Guid?>(null);
-
-    public Task<Result<string>> CheckAssignableAsync(Guid vendorId, DateTime utcNow, CancellationToken cancellationToken = default) =>
-        Task.FromResult(Result<string>.NotFound("vendor.not_found", "That vendor does not exist."));
 }

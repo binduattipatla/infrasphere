@@ -114,7 +114,7 @@ public static class DependencyInjection
         services.AddScoped<IWorkOrderRepository, WorkOrderRepository>();
         services.AddScoped<IMaintenancePlanRepository, MaintenancePlanRepository>();
         services.AddScoped<IAssigneeDirectory, AssigneeDirectory>();
-        services.AddScoped<IVendorAccess, NoVendorAccess>();
+        services.AddScoped<IVendorRepository, VendorRepository>();
         services.AddScoped<DatabaseSeeder>();
 
         return services;
@@ -150,6 +150,11 @@ public static class DependencyInjection
         services.AddScoped<IWorkOrderService, WorkOrderService>();
         services.AddScoped<IMaintenancePlanService, MaintenancePlanService>();
         services.AddScoped<IPpmGenerator, PpmGenerator>();
+
+        // Scoped, like the site scope: which vendor the caller works for is looked up once
+        // per request.
+        services.AddScoped<IVendorAccess, VendorAccess>();
+        services.AddScoped<IVendorService, VendorService>();
 
         return services;
     }
