@@ -521,6 +521,7 @@ public sealed class WorkOrderService : IWorkOrderService
         }
 
         string? vendorName = null;
+        ServiceLevelTarget? serviceLevel = null;
         if (request.VendorId is { } vendorId)
         {
             var check = await _vendors.CheckAssignableAsync(vendorId, now, cancellationToken);
@@ -530,14 +531,28 @@ public sealed class WorkOrderService : IWorkOrderService
             }
 
             vendorName = check.Value;
+            serviceLevel = await _vendors.FindServiceLevelAsync(vendorId, workOrder.SiteId, workOrder.Priority, now, cancellationToken);
+        }
+
+        // A contracted resolution time is the due date unless someone already set one:
+        // the SLA is what the vendor is measured against.
+        if (serviceLevel is not null && workOrder.DueAtUtc is null)
+        {
+            workOrder.DueAtUtc = now.AddMinutes(serviceLevel.ResolutionMinutes);
         }
 
         var previous = workOrder.AssignedToUserId;
         workOrder.AssignedToUserId = request.AssigneeUserId;
         workOrder.AssignedVendorId = request.VendorId;
 
+        var note = AssignmentNote(request, vendorName);
+        if (serviceLevel is not null)
+        {
+            note += $". SLA under {serviceLevel.ContractReference}: respond within {serviceLevel.ResponseMinutes} min, resolve within {serviceLevel.ResolutionMinutes} min";
+        }
+
         _workOrders.AddLog(Log(workOrder, WorkOrderLogType.Assignment, now, l =>
-            l.Notes = previous is null ? AssignmentNote(request, vendorName) : $"Reassigned. {AssignmentNote(request, vendorName)}"));
+            l.Notes = previous is null ? note : $"Reassigned. {note}"));
 
         return null;
     }

@@ -84,6 +84,18 @@ public static class ErrorCodes
     public const string MaintenancePlanNotFound = "maintenance_plan.not_found";
     public const string MaintenancePlanInvalidTarget = "maintenance_plan.invalid_target";
 
+    // Vendors
+    public const string VendorNotFound = "vendor.not_found";
+    public const string VendorNotAssignable = "vendor.not_assignable";
+    public const string VendorCodeAlreadyInUse = "validation.vendor_code_already_in_use";
+    public const string VendorContactNotFound = "vendor.contact_not_found";
+    public const string AccountLinkedToAnotherVendor = "vendor.account_linked_elsewhere";
+    public const string ContractNotFound = "contract.not_found";
+    public const string ContractReferenceAlreadyInUse = "validation.contract_reference_already_in_use";
+    public const string ContractAlreadyTerminated = "contract.already_terminated";
+    public const string InvalidDateRange = "validation.invalid_date_range";
+    public const string DuplicateServiceLevel = "validation.duplicate_service_level";
+
     // Rules
     public const string SystemRoleImmutable = "role.system_role_immutable";
     public const string RoleInUse = "role.in_use";

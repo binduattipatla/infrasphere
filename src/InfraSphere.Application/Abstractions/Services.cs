@@ -5,6 +5,7 @@ using InfraSphere.Application.DTOs.Maintenance;
 using InfraSphere.Application.DTOs.Roles;
 using InfraSphere.Application.DTOs.Sites;
 using InfraSphere.Application.DTOs.Users;
+using InfraSphere.Application.DTOs.Vendors;
 
 using InfraSphere.Domain.Enums;
 
@@ -185,4 +186,34 @@ public interface IMaintenancePlanService
 public interface IPpmGenerator
 {
     Task<PpmGenerationResponse> GenerateAsync(DateTime utcNow, SiteScope scope, CancellationToken cancellationToken = default);
+}
+
+public interface IVendorService
+{
+    Task<Result<PagedResult<VendorSummaryResponse>>> SearchAsync(VendorSearchQuery query, CancellationToken cancellationToken = default);
+
+    Task<Result<VendorDetailResponse>> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
+
+    /// <summary>Vendors that may be given work today: active, with insurance in date.</summary>
+    Task<Result<IReadOnlyList<AssignableVendorResponse>>> ListAssignableAsync(CancellationToken cancellationToken = default);
+
+    Task<Result<VendorDetailResponse>> CreateAsync(CreateVendorRequest request, CancellationToken cancellationToken = default);
+
+    Task<Result<VendorDetailResponse>> UpdateAsync(Guid id, UpdateVendorRequest request, CancellationToken cancellationToken = default);
+
+    Task<Result<VendorDetailResponse>> AddContactAsync(Guid vendorId, VendorContactRequest request, CancellationToken cancellationToken = default);
+
+    Task<Result<VendorDetailResponse>> UpdateContactAsync(Guid vendorId, Guid contactId, VendorContactRequest request, CancellationToken cancellationToken = default);
+
+    Task<Result<VendorDetailResponse>> RemoveContactAsync(Guid vendorId, Guid contactId, CancellationToken cancellationToken = default);
+
+    Task<Result<ContractResponse>> CreateContractAsync(Guid vendorId, CreateContractRequest request, CancellationToken cancellationToken = default);
+
+    Task<Result<ContractResponse>> UpdateContractAsync(Guid contractId, UpdateContractRequest request, CancellationToken cancellationToken = default);
+
+    Task<Result<ContractResponse>> TerminateContractAsync(Guid contractId, TerminateContractRequest request, CancellationToken cancellationToken = default);
+
+    Task<Result<VendorEvaluationResponse>> EvaluateAsync(Guid vendorId, CreateVendorEvaluationRequest request, CancellationToken cancellationToken = default);
+
+    Task<Result<VendorPerformanceResponse>> GetPerformanceAsync(Guid vendorId, DateOnly? from, DateOnly? to, CancellationToken cancellationToken = default);
 }

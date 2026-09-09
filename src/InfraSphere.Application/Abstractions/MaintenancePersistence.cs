@@ -75,4 +75,10 @@ public interface IVendorAccess
     /// insurance has not lapsed. Succeeds with the vendor's name.
     /// </summary>
     Task<Result<string>> CheckAssignableAsync(Guid vendorId, DateTime utcNow, CancellationToken cancellationToken = default);
+
+    /// <summary>The contracted targets for this job, if the vendor has a contract covering it.</summary>
+    Task<ServiceLevelTarget?> FindServiceLevelAsync(Guid vendorId, Guid siteId, Domain.Enums.WorkOrderPriority priority, DateTime utcNow, CancellationToken cancellationToken = default);
 }
+
+/// <summary>A contracted response and resolution target, and the contract it comes from.</summary>
+public sealed record ServiceLevelTarget(string ContractReference, int ResponseMinutes, int ResolutionMinutes);
