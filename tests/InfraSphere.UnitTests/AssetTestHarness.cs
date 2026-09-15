@@ -40,6 +40,55 @@ public sealed class AssetTestHarness
 
     public FakeMaintenanceStore MaintenanceStore { get; }
 
+    public List<Vendor> Vendors { get; } = new();
+
+    public List<VendorEvaluation> Evaluations { get; } = new();
+
+    public FakeVendorRepository VendorRepository => new(Vendors, Evaluations, MaintenanceStore);
+
+    /// <summary>The real vendor access, over the fake vendor store — not the hand-wired stand-in.</summary>
+    public VendorAccess VendorAccess => new(VendorRepository, CurrentUser);
+
+    public VendorService VendorsService => new(
+        VendorRepository,
+        new FakeUserRepository(Store),
+        new FakeSiteRepository(Store),
+        VendorAccess,
+        new FakeUnitOfWork(Store),
+        Clock,
+        new FakeAuditLogger(Store),
+        CurrentUser);
+
+    /// <summary>A work-order service whose vendor rules come from the real vendor register.</summary>
+    public WorkOrderService WorkOrdersWithVendors => new(
+        new FakeWorkOrderRepository(MaintenanceStore),
+        new FakeAssetRepository(AssetStore),
+        new FakeLocationRepository(AssetStore),
+        new FakeSiteRepository(Store),
+        new FakeAssigneeDirectory(Store),
+        Scope(),
+        new FakeUnitOfWork(Store),
+        Clock,
+        new FakeAuditLogger(Store),
+        CurrentUser,
+        MaintenanceOptions,
+        VendorAccess);
+
+    public Vendor GivenVendor(string code, VendorStatus status = VendorStatus.Active, DateOnly? insuredUntil = null)
+    {
+        var vendor = new Vendor
+        {
+            Id = Guid.NewGuid(),
+            Code = code,
+            Name = $"{code} Ltd",
+            Status = status,
+            InsuranceExpiresOn = insuredUntil ?? DateOnly.FromDateTime(Clock.UtcNow).AddYears(1)
+        };
+
+        Vendors.Add(vendor);
+        return vendor;
+    }
+
     public MaintenanceOptions MaintenanceOptions { get; } = new() { ApprovalThreshold = 5000m };
 
     public WorkOrderService WorkOrders => new(

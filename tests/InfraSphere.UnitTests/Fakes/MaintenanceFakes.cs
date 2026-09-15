@@ -28,6 +28,8 @@ public sealed class FakeMaintenanceStore
     public Dictionary<Guid, Guid> VendorContacts { get; } = new();
 
     public Dictionary<Guid, string> AssignableVendors { get; } = new();
+
+    public Dictionary<Guid, ServiceLevelTarget> ServiceLevels { get; } = new();
 }
 
 public sealed class FakeWorkOrderRepository : IWorkOrderRepository
@@ -258,4 +260,7 @@ public sealed class FakeVendorAccess : IVendorAccess
         Task.FromResult(_store.AssignableVendors.TryGetValue(vendorId, out var name)
             ? Result<string>.Success(name)
             : Result<string>.Invalid("vendor.not_assignable", "That vendor cannot take work."));
+
+    public Task<ServiceLevelTarget?> FindServiceLevelAsync(Guid vendorId, Guid siteId, WorkOrderPriority priority, DateTime utcNow, CancellationToken cancellationToken = default) =>
+        Task.FromResult(_store.ServiceLevels.TryGetValue(vendorId, out var target) ? target : null);
 }
