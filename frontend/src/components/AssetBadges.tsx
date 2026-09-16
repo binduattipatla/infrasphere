@@ -1,4 +1,13 @@
-import type { AssetCriticality, AssetStatus, UserStatus, WorkOrderPriority, WorkOrderStatus } from '@/api/types'
+import type {
+  AssetCriticality,
+  AssetStatus,
+  ContractStatus,
+  InsuranceStanding,
+  UserStatus,
+  VendorStatus,
+  WorkOrderPriority,
+  WorkOrderStatus,
+} from '@/api/types'
 import { Badge, humanize } from './Ui'
 import type { BadgeTone } from './Ui'
 
@@ -62,4 +71,38 @@ export function WorkOrderStatusBadge({ status }: { status: WorkOrderStatus }) {
 
 export function PriorityBadge({ priority }: { priority: WorkOrderPriority }) {
   return <Badge tone={PRIORITY_TONES[priority]}>{priority}</Badge>
+}
+
+const VENDOR_STATUS_TONES: Record<VendorStatus, BadgeTone> = {
+  Prospective: 'info',
+  Active: 'success',
+  Suspended: 'warning',
+  Inactive: 'neutral',
+}
+
+const INSURANCE_TONES: Record<InsuranceStanding, BadgeTone> = {
+  Missing: 'danger',
+  Valid: 'success',
+  ExpiringSoon: 'warning',
+  Expired: 'danger',
+}
+
+const CONTRACT_TONES: Record<ContractStatus, BadgeTone> = {
+  Upcoming: 'info',
+  Active: 'success',
+  Expired: 'neutral',
+  Terminated: 'danger',
+}
+
+export function VendorStatusBadge({ status }: { status: VendorStatus }) {
+  return <Badge tone={VENDOR_STATUS_TONES[status]}>{status}</Badge>
+}
+
+export function InsuranceBadge({ standing }: { standing: InsuranceStanding }) {
+  const label = standing === 'Missing' ? 'No insurance' : standing === 'ExpiringSoon' ? 'Insurance expiring' : `Insurance ${standing.toLowerCase()}`
+  return <Badge tone={INSURANCE_TONES[standing]}>{label}</Badge>
+}
+
+export function ContractStatusBadge({ status }: { status: ContractStatus }) {
+  return <Badge tone={CONTRACT_TONES[status]}>{status}</Badge>
 }

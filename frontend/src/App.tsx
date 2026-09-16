@@ -17,6 +17,8 @@ import { MaintenancePlanFormPage, MaintenancePlansPage } from '@/pages/maintenan
 import { WorkOrderDetailPage } from '@/pages/maintenance/WorkOrderDetailPage'
 import { WorkOrderFormPage } from '@/pages/maintenance/WorkOrderFormPage'
 import { WorkOrdersPage } from '@/pages/maintenance/WorkOrdersPage'
+import { VendorDetailPage } from '@/pages/vendors/VendorDetailPage'
+import { VendorsPage } from '@/pages/vendors/VendorsPage'
 import { ForgotPasswordPage } from '@/pages/ForgotPasswordPage'
 import { LoginPage } from '@/pages/LoginPage'
 import { OverviewPage } from '@/pages/OverviewPage'
@@ -78,7 +80,8 @@ export function App() {
           </Route>
 
           <Route element={<ProtectedRoute anyOf={[Permissions.vendors.read]} />}>
-            <Route path="/vendors" element={<PlaceholderPage title="Vendors" sprint="Sprint 4" />} />
+            <Route path="/vendors" element={<VendorsPage />} />
+            <Route path="/vendors/:id" element={<VendorDetailPage />} />
           </Route>
 
           <Route element={<ProtectedRoute anyOf={[Permissions.helpdesk.read]} />}>

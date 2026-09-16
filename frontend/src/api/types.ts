@@ -720,3 +720,176 @@ export interface PpmGenerationResult {
   workOrdersCreated: number
   dueDatesSkipped: number
 }
+
+// ---------------------------------------------------------------------------
+// Vendors
+// ---------------------------------------------------------------------------
+
+export const VENDOR_STATUSES = ['Prospective', 'Active', 'Suspended', 'Inactive'] as const
+export type VendorStatus = (typeof VENDOR_STATUSES)[number]
+
+export type InsuranceStanding = 'Missing' | 'Valid' | 'ExpiringSoon' | 'Expired'
+export type ContractStatus = 'Upcoming' | 'Active' | 'Expired' | 'Terminated'
+
+export interface VendorSummary {
+  id: string
+  code: string
+  name: string
+  trade?: string
+  status: VendorStatus
+  email?: string
+  phone?: string
+  insuranceExpiresOn?: string
+  insurance: InsuranceStanding
+  activeContracts: number
+  openWorkOrders: number
+  latestOverallScore?: number
+}
+
+export interface VendorContact {
+  id: string
+  name: string
+  email?: string
+  phone?: string
+  jobTitle?: string
+  isPrimary: boolean
+  userId?: string
+  userEmail?: string
+}
+
+export interface ServiceLevel {
+  priority: WorkOrderPriority
+  responseMinutes: number
+  resolutionMinutes: number
+}
+
+export interface Contract {
+  id: string
+  vendorId: string
+  vendorName: string
+  reference: string
+  title: string
+  scope?: string
+  siteId?: string
+  siteCode?: string
+  startsOn: string
+  endsOn: string
+  renewalNoticeDays: number
+  value?: number
+  currencyCode?: string
+  status: ContractStatus
+  renewalDue: boolean
+  terminatedAtUtc?: string
+  terminationReason?: string
+  serviceLevels: ServiceLevel[]
+}
+
+export interface VendorEvaluation {
+  id: string
+  periodStart: string
+  periodEnd: string
+  qualityScore: number
+  timelinessScore: number
+  costScore: number
+  safetyScore: number
+  overallScore: number
+  comments?: string
+  workOrdersCompleted: number
+  workOrdersOnTime: number
+  actorEmail?: string
+  evaluatedAtUtc: string
+}
+
+export interface VendorDetail {
+  id: string
+  code: string
+  name: string
+  trade?: string
+  status: VendorStatus
+  email?: string
+  phone?: string
+  website?: string
+  addressLine1?: string
+  city?: string
+  country?: string
+  taxNumber?: string
+  insuranceProvider?: string
+  insurancePolicyNumber?: string
+  insuranceExpiresOn?: string
+  insurance: InsuranceStanding
+  notes?: string
+  canTakeWork: boolean
+  cannotTakeWorkReason?: string
+  createdAtUtc: string
+  updatedAtUtc?: string
+  contacts: VendorContact[]
+  contracts: Contract[]
+  evaluations: VendorEvaluation[]
+}
+
+export interface VendorFields {
+  name: string
+  trade?: string | null
+  email?: string | null
+  phone?: string | null
+  website?: string | null
+  addressLine1?: string | null
+  city?: string | null
+  country?: string | null
+  taxNumber?: string | null
+  insuranceProvider?: string | null
+  insurancePolicyNumber?: string | null
+  insuranceExpiresOn?: string | null
+  notes?: string | null
+}
+
+export interface VendorContactRequest {
+  name: string
+  email?: string | null
+  phone?: string | null
+  jobTitle?: string | null
+  isPrimary: boolean
+  userId?: string | null
+}
+
+export interface ContractFields {
+  title: string
+  scope?: string | null
+  siteId?: string | null
+  startsOn: string
+  endsOn: string
+  renewalNoticeDays: number
+  value?: number | null
+  currencyCode?: string | null
+  serviceLevels: ServiceLevel[]
+}
+
+export interface VendorPerformance {
+  from: string
+  to: string
+  workOrdersAssigned: number
+  workOrdersCompleted: number
+  workOrdersOnTime: number
+  onTimePercent?: number
+  averageResponseMinutes?: number
+  averageResolutionMinutes?: number
+  openWorkOrders: number
+}
+
+export interface AssignableVendor {
+  id: string
+  code: string
+  name: string
+  trade?: string
+}
+
+export interface VendorSearchQuery {
+  search?: string
+  status?: VendorStatus
+  trade?: string
+  insuranceExpiringWithinDays?: number
+  page?: number
+  pageSize?: number
+  sortBy?: 'name' | 'code' | 'insuranceExpiresOn'
+  sortDescending?: boolean
+}
