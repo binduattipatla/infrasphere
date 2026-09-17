@@ -138,7 +138,11 @@ transitions; site scoping for assignment.
 
 ---
 
-## Vendors — *Sprint 4*
+## Vendors — *Sprint 4* (built)
+
+Built as analysed, with vendor documents left for the file-storage work: see the Vendors
+section of [`api.md`](api.md). Vendor scoping is `VendorAccess`; the assignment check is
+`Vendor.CanTakeWork`.
 
 **Purpose.** Who does the work the in-house team does not, what they are contracted to do,
 and whether they are doing it.

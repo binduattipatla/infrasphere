@@ -399,3 +399,43 @@ Due work is also raised by a scheduler in the API process every
 `leadDays`, is on or before today **at the site**. Generation is idempotent — a unique index
 on plan, asset and due date — so running it twice, or in two instances, raises each job
 once. A plan that missed several due dates raises one job, for the latest.
+
+---
+
+## Vendors
+
+Vendors are estate-wide. A **vendor user** — an account linked to a vendor contact — reads
+their own vendor only, and sees only the work orders assigned to it.
+
+| Method | Path | Permission | |
+|---|---|---|---|
+| `GET` | `/vendors` | `vendors.read` | Paged. Query: `search`, `status`, `trade`, `insuranceExpiringWithinDays` (missing, lapsed or lapsing), `sortBy` (`name`, `code`, `insuranceExpiresOn`) |
+| `GET` | `/vendors/assignable` | `maintenance.assign` | Active vendors with insurance in date — the assignment picker |
+| `GET` | `/vendors/{id}` | `vendors.read` | With contacts, contracts (status and renewal computed), evaluations, and whether it can take work today |
+| `POST` | `/vendors` | `vendors.create` | `201`, as `Prospective` |
+| `PUT` | `/vendors/{id}` | `vendors.update` | Including `status` and insurance |
+| `POST` | `/vendors/{id}/contacts` | `vendors.update` | `userId` links a sign-in account. One account, one vendor |
+| `PUT` · `DELETE` | `/vendors/{id}/contacts/{contactId}` | `vendors.update` | Linking and unlinking are audited |
+| `POST` | `/vendors/{id}/contracts` | `vendors.manage_contracts` | `201`. `serviceLevels`: at most one `{ priority, responseMinutes, resolutionMinutes }` per priority |
+| `PUT` | `/vendors/contracts/{contractId}` | `vendors.manage_contracts` | Replaces the service levels |
+| `POST` | `/vendors/contracts/{contractId}/terminate` | `vendors.manage_contracts` | `{ "reason": "…" }` |
+| `POST` | `/vendors/{id}/evaluations` | `vendors.evaluate` | Four 1–5 scores for a period; the period's work-order figures are stored alongside |
+| `GET` | `/vendors/{id}/performance` | `vendors.read` | `from`, `to` (default: last 90 days). Assigned, completed, on time, average response and resolution |
+
+**Assignment.** `POST /maintenance/work-orders/{id}/assign` with `vendorId` checks the vendor
+every time: it must be `Active` with insurance in date, or the call is a `400
+vendor.not_assignable` saying why. If the vendor has an active contract covering the site
+with a service level for the job's priority, and the job has no due date, the resolution
+target becomes the due date.
+
+| Code | Status | |
+|---|---|---|
+| `vendor.not_found` | 404 | Also for another vendor, to a vendor user |
+| `vendor.not_assignable` | 400 | Not active, no insurance on record, or insurance lapsed |
+| `vendor.account_linked_elsewhere` | 409 | |
+| `validation.vendor_code_already_in_use` | 409 | |
+| `validation.contract_reference_already_in_use` | 409 | |
+| `validation.duplicate_service_level` | 400 | |
+| `validation.invalid_date_range` | 400 | |
+| `contract.not_found` | 404 | |
+| `contract.already_terminated` | 409 | |

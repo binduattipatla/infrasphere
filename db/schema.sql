@@ -3,6 +3,7 @@
 --  Sprint 1: Identity, Authentication & Role-Based Access Control
 --  Sprint 2 foundation: the asset master
 --  Sprint 3: maintenance — work orders and planned maintenance
+--  Sprint 4: vendors, contracts, SLAs and evaluations
 --
 --  Reference DDL for the PostgreSQL schema produced by the EF Core model
 --  in src/InfraSphere.Infrastructure/Persistence.
@@ -12,6 +13,7 @@
 --      Persistence/Migrations/*_InitialCreate.cs
 --      Persistence/Migrations/*_AddAssetMaster.cs
 --      Persistence/Migrations/*_AddMaintenance.cs
+--      Persistence/Migrations/*_AddVendors.cs
 --  applied with: dotnet ef database update
 --  Keep this file in step with the model when the schema changes.
 --
@@ -836,7 +838,7 @@ CREATE INDEX ix_maintenance_tasks_plan_id_sequence ON maintenance_tasks (mainten
 -- ---------------------------------------------------------------------
 -- work_orders
 -- number is an identity column, shown as WO-000123. assigned_vendor_id
--- and service_request_id gain their foreign keys in Sprints 4 and 5.
+-- gains its foreign key in Sprint 4, service_request_id in Sprint 5.
 -- ---------------------------------------------------------------------
 CREATE TABLE work_orders (
     id                      uuid            PRIMARY KEY,
@@ -967,5 +969,135 @@ CREATE TABLE work_order_approvals (
 
 CREATE INDEX ix_work_order_approvals_work_order_id      ON work_order_approvals (work_order_id);
 CREATE INDEX ix_work_order_approvals_decided_by_user_id ON work_order_approvals (decided_by_user_id);
+
+-- =====================================================================
+--  Sprint 4 — Vendors
+--
+--  Contractors, their people, contracts with SLAs, and evaluations.
+--  vendor_contacts.user_id is what scopes a Vendor User account to one
+--  company's work, so it is unique.
+-- =====================================================================
+
+CREATE TABLE vendors (
+    id                      uuid            PRIMARY KEY,
+    code                    varchar(32)     NOT NULL,
+    name                    varchar(200)    NOT NULL,
+    trade                   varchar(100)    NULL,
+    status                  smallint        NOT NULL,
+    email                   varchar(256)    NULL,
+    phone                   varchar(32)     NULL,
+    website                 varchar(256)    NULL,
+    address_line1           varchar(200)    NULL,
+    city                    varchar(100)    NULL,
+    country                 varchar(100)    NULL,
+    tax_number              varchar(64)     NULL,
+    insurance_provider      varchar(200)    NULL,
+    insurance_policy_number varchar(100)    NULL,
+    -- No date means no cover on record, which blocks assignment.
+    insurance_expires_on    date            NULL,
+    notes                   varchar(4000)   NULL,
+    created_at_utc          timestamptz     NOT NULL,
+    updated_at_utc          timestamptz     NULL,
+    CONSTRAINT ck_vendors_status_range CHECK (status BETWEEN 0 AND 3)
+);
+
+CREATE UNIQUE INDEX ix_vendors_code   ON vendors (code);
+CREATE INDEX ix_vendors_status        ON vendors (status);
+CREATE INDEX ix_vendors_insurance_expires_on ON vendors (insurance_expires_on) WHERE insurance_expires_on IS NOT NULL;
+
+CREATE TABLE vendor_contacts (
+    id                      uuid            PRIMARY KEY,
+    vendor_id               uuid            NOT NULL,
+    name                    varchar(200)    NOT NULL,
+    email                   varchar(256)    NULL,
+    phone                   varchar(32)     NULL,
+    job_title               varchar(150)    NULL,
+    is_primary              boolean         NOT NULL,
+    user_id                 uuid            NULL,
+    created_at_utc          timestamptz     NOT NULL,
+    updated_at_utc          timestamptz     NULL,
+    CONSTRAINT fk_vendor_contacts_vendor FOREIGN KEY (vendor_id) REFERENCES vendors (id) ON DELETE CASCADE,
+    CONSTRAINT fk_vendor_contacts_user   FOREIGN KEY (user_id)   REFERENCES users (id)   ON DELETE SET NULL
+);
+
+CREATE INDEX ix_vendor_contacts_vendor_id ON vendor_contacts (vendor_id);
+-- One account, one vendor.
+CREATE UNIQUE INDEX ix_vendor_contacts_user_id ON vendor_contacts (user_id) WHERE user_id IS NOT NULL;
+
+CREATE TABLE contracts (
+    id                      uuid            PRIMARY KEY,
+    vendor_id               uuid            NOT NULL,
+    reference               varchar(64)     NOT NULL,
+    title                   varchar(200)    NOT NULL,
+    scope                   varchar(4000)   NULL,
+    site_id                 uuid            NULL,        -- NULL: estate-wide
+    starts_on               date            NOT NULL,
+    ends_on                 date            NOT NULL,
+    renewal_notice_days     integer         NOT NULL,
+    value                   numeric(18,2)   NULL,
+    currency_code           char(3)         NULL,
+    terminated_at_utc       timestamptz     NULL,
+    termination_reason      varchar(400)    NULL,
+    created_at_utc          timestamptz     NOT NULL,
+    updated_at_utc          timestamptz     NULL,
+    CONSTRAINT fk_contracts_vendor FOREIGN KEY (vendor_id) REFERENCES vendors (id) ON DELETE RESTRICT,
+    CONSTRAINT fk_contracts_site   FOREIGN KEY (site_id)   REFERENCES sites (id)   ON DELETE RESTRICT,
+    CONSTRAINT ck_contracts_dates_ordered           CHECK (ends_on >= starts_on),
+    CONSTRAINT ck_contracts_value_non_negative      CHECK (value IS NULL OR value >= 0),
+    CONSTRAINT ck_contracts_value_has_currency      CHECK (value IS NULL OR currency_code IS NOT NULL),
+    CONSTRAINT ck_contracts_renewal_notice_non_negative CHECK (renewal_notice_days >= 0)
+);
+
+CREATE UNIQUE INDEX ix_contracts_reference     ON contracts (reference);
+CREATE INDEX ix_contracts_vendor_id_ends_on    ON contracts (vendor_id, ends_on);
+CREATE INDEX ix_contracts_site_id              ON contracts (site_id);
+
+CREATE TABLE service_level_agreements (
+    id                      uuid            PRIMARY KEY,
+    contract_id             uuid            NOT NULL,
+    priority                smallint        NOT NULL,
+    response_minutes        integer         NOT NULL,
+    resolution_minutes      integer         NOT NULL,
+    CONSTRAINT fk_service_level_agreements_contract FOREIGN KEY (contract_id) REFERENCES contracts (id) ON DELETE CASCADE,
+    CONSTRAINT ck_service_level_agreements_priority_range CHECK (priority BETWEEN 0 AND 3),
+    CONSTRAINT ck_service_level_agreements_response_positive CHECK (response_minutes > 0),
+    CONSTRAINT ck_service_level_agreements_resolution_after_response CHECK (resolution_minutes >= response_minutes)
+);
+
+CREATE UNIQUE INDEX ix_service_level_agreements_contract_id_priority ON service_level_agreements (contract_id, priority);
+
+-- The four scores are judgement; the work-order figures are computed from
+-- Maintenance when the evaluation is recorded and stored beside them.
+CREATE TABLE vendor_evaluations (
+    id                      uuid            PRIMARY KEY,
+    vendor_id               uuid            NOT NULL,
+    period_start            date            NOT NULL,
+    period_end              date            NOT NULL,
+    quality_score           integer         NOT NULL,
+    timeliness_score        integer         NOT NULL,
+    cost_score              integer         NOT NULL,
+    safety_score            integer         NOT NULL,
+    comments                varchar(4000)   NULL,
+    work_orders_completed   integer         NOT NULL,
+    work_orders_on_time     integer         NOT NULL,
+    evaluated_by_user_id    uuid            NULL,
+    actor_email             varchar(256)    NULL,
+    evaluated_at_utc        timestamptz     NOT NULL,
+    CONSTRAINT fk_vendor_evaluations_vendor       FOREIGN KEY (vendor_id)            REFERENCES vendors (id) ON DELETE RESTRICT,
+    CONSTRAINT fk_vendor_evaluations_evaluated_by FOREIGN KEY (evaluated_by_user_id) REFERENCES users (id)   ON DELETE SET NULL,
+    CONSTRAINT ck_vendor_evaluations_period_ordered CHECK (period_end >= period_start),
+    CONSTRAINT ck_vendor_evaluations_quality_score_range    CHECK (quality_score BETWEEN 1 AND 5),
+    CONSTRAINT ck_vendor_evaluations_timeliness_score_range CHECK (timeliness_score BETWEEN 1 AND 5),
+    CONSTRAINT ck_vendor_evaluations_cost_score_range       CHECK (cost_score BETWEEN 1 AND 5),
+    CONSTRAINT ck_vendor_evaluations_safety_score_range     CHECK (safety_score BETWEEN 1 AND 5),
+    CONSTRAINT ck_vendor_evaluations_on_time_within_completed CHECK (work_orders_on_time <= work_orders_completed)
+);
+
+CREATE INDEX ix_vendor_evaluations_vendor_id_period_end ON vendor_evaluations (vendor_id, period_end);
+CREATE INDEX ix_vendor_evaluations_evaluated_by_user_id ON vendor_evaluations (evaluated_by_user_id);
+
+ALTER TABLE work_orders
+    ADD CONSTRAINT fk_work_orders_assigned_vendor
+    FOREIGN KEY (assigned_vendor_id) REFERENCES vendors (id) ON DELETE RESTRICT;
 
 COMMIT;

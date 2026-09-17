@@ -161,6 +161,18 @@ Full reasoning in [`docs/architecture.md`](docs/architecture.md).
 - Screens: the work queue, the work order page (actions offered from what the server
   allows), the plans list and editor
 
+**Vendors** (Sprint 4)
+
+- Vendors, contacts, contracts with per-priority SLAs, and evaluations
+- Vendor users — accounts linked to a vendor contact — see only their own company's work,
+  applied as one query predicate, the same pattern as site scoping
+- Assignment refuses an inactive or uninsured vendor, in the assignment path itself
+- A contracted resolution time becomes the job's due date
+- Evaluations store the period's work-order figures beside the scores; performance
+  (on-time rate, average response and resolution) is computed, never typed in
+- Screens: the vendor register, and a vendor page for details, contacts, contracts and
+  evaluations; vendors are offered on work-order assignment
+
 **Administration screens** (Sprint 2)
 
 - Users: directory with filters and paging, create, profile and site scope, roles,
