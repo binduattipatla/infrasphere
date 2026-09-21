@@ -56,4 +56,17 @@ public static class AuditEvents
     public const string ContractUpdated = "vendors.contract.updated";
     public const string ContractTerminated = "vendors.contract.terminated";
     public const string VendorEvaluated = "vendors.vendor.evaluated";
+
+    // Helpdesk: how tickets became work, and changes to the promises made to requesters.
+    public const string ServiceRequestEscalated = "helpdesk.request.escalated";
+    public const string SlaPolicyChanged = "helpdesk.sla_policy.changed";
+
+    // Compliance: the record a regulator asks for.
+    public const string ObligationCreated = "compliance.obligation.created";
+    public const string ObligationUpdated = "compliance.obligation.updated";
+    public const string ObligationAttested = "compliance.obligation.attested";
+
+    // Space: who was given which desk.
+    public const string WorkspaceAllocated = "space.workspace.allocated";
+    public const string WorkspaceReleased = "space.workspace.released";
 }
