@@ -35,7 +35,7 @@ public static class DependencyInjection
     {
         services.AddOptionsAndSettings(configuration, isDevelopment);
         services.AddPersistence(configuration, isDevelopment);
-        services.AddSecurityServices();
+        services.AddSecurityServices(configuration);
         services.AddApplicationServices();
 
         return services;
@@ -50,6 +50,8 @@ public static class DependencyInjection
         services.Configure<JwtOptions>(configuration.GetSection(JwtOptions.SectionName));
         services.Configure<SeedOptions>(configuration.GetSection(SeedOptions.SectionName));
         services.Configure<MaintenanceOptions>(configuration.GetSection(MaintenanceOptions.SectionName));
+        services.Configure<HelpdeskOptions>(configuration.GetSection(HelpdeskOptions.SectionName));
+        services.Configure<EmailOptions>(configuration.GetSection(EmailOptions.SectionName));
 
         // The Application layer takes its settings as plain objects — it has no reference
         // to Microsoft.Extensions.Options and should not need one. These
@@ -58,6 +60,17 @@ public static class DependencyInjection
         services.AddSingleton(sp => sp.GetRequiredService<IOptions<JwtOptions>>().Value);
         services.AddSingleton(sp => sp.GetRequiredService<IOptions<SeedOptions>>().Value);
         services.AddSingleton(sp => sp.GetRequiredService<IOptions<MaintenanceOptions>>().Value);
+        services.AddSingleton(sp => sp.GetRequiredService<IOptions<HelpdeskOptions>>().Value);
+        services.AddSingleton(sp => sp.GetRequiredService<IOptions<EmailOptions>>().Value);
+        // A key may also be supplied as a file — a Docker or Kubernetes secret mounted into
+        // the container — so it never has to sit in an environment variable either.
+        var keyFile = configuration[$"{JwtOptions.SectionName}:SigningKeyFile"];
+        if (!string.IsNullOrWhiteSpace(keyFile))
+        {
+            var fromFile = File.ReadAllText(keyFile).Trim();
+            services.PostConfigure<JwtOptions>(options => options.SigningKey = fromFile);
+            configuration[$"{JwtOptions.SectionName}:{nameof(JwtOptions.SigningKey)}"] = fromFile;
+        }
 
         var signingKey = configuration[$"{JwtOptions.SectionName}:{nameof(JwtOptions.SigningKey)}"];
         if (string.IsNullOrWhiteSpace(signingKey) && !isDevelopment)
@@ -115,12 +128,18 @@ public static class DependencyInjection
         services.AddScoped<IMaintenancePlanRepository, MaintenancePlanRepository>();
         services.AddScoped<IAssigneeDirectory, AssigneeDirectory>();
         services.AddScoped<IVendorRepository, VendorRepository>();
+        services.AddScoped<IServiceRequestRepository, ServiceRequestRepository>();
+        services.AddScoped<IHelpdeskConfigurationRepository, HelpdeskConfigurationRepository>();
+        services.AddScoped<IHelpdeskAgentDirectory, HelpdeskAgentDirectory>();
+        services.AddScoped<IComplianceRepository, ComplianceRepository>();
+        services.AddScoped<IAuditTrailRepository, AuditTrailRepository>();
+        services.AddScoped<ISpaceRepository, SpaceRepository>();
         services.AddScoped<DatabaseSeeder>();
 
         return services;
     }
 
-    private static IServiceCollection AddSecurityServices(this IServiceCollection services)
+    private static IServiceCollection AddSecurityServices(this IServiceCollection services, IConfiguration configuration)
     {
         // Stateless and thread-safe, so one instance each.
         services.AddSingleton<IPasswordHasher, Pbkdf2PasswordHasher>();
@@ -129,7 +148,16 @@ public static class DependencyInjection
         services.AddSingleton<IAccessTokenService, JwtAccessTokenService>();
 
         services.AddScoped<IAuditLogger, AuditLogger>();
-        services.AddScoped<IEmailSender, ConsoleEmailSender>();
+        // The console sender writes mail to the log: fine locally, and the default so a
+        // fresh checkout needs no mail server. Production sets Email:Provider to Smtp.
+        if (configuration.GetSection(EmailOptions.SectionName).Get<EmailOptions>()?.UsesSmtp == true)
+        {
+            services.AddScoped<IEmailSender, SmtpEmailSender>();
+        }
+        else
+        {
+            services.AddScoped<IEmailSender, ConsoleEmailSender>();
+        }
 
         return services;
     }
@@ -155,6 +183,12 @@ public static class DependencyInjection
         // per request.
         services.AddScoped<IVendorAccess, VendorAccess>();
         services.AddScoped<IVendorService, VendorService>();
+        services.AddScoped<IServiceRequestService, ServiceRequestService>();
+        services.AddScoped<IServiceRequestLink, ServiceRequestLink>();
+        services.AddScoped<IHelpdeskConfigurationService, HelpdeskConfigurationService>();
+        services.AddScoped<IHelpdeskHousekeeping, HelpdeskHousekeeping>();
+        services.AddScoped<IComplianceService, ComplianceService>();
+        services.AddScoped<ISpaceService, SpaceService>();
 
         return services;
     }

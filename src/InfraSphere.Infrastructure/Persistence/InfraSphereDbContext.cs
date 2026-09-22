@@ -84,6 +84,24 @@ public class InfraSphereDbContext : DbContext
 
     public DbSet<VendorEvaluation> VendorEvaluations => Set<VendorEvaluation>();
 
+    public DbSet<ServiceRequest> ServiceRequests => Set<ServiceRequest>();
+
+    public DbSet<RequestCategory> RequestCategories => Set<RequestCategory>();
+
+    public DbSet<SlaPolicy> SlaPolicies => Set<SlaPolicy>();
+
+    public DbSet<RequestComment> RequestComments => Set<RequestComment>();
+
+    public DbSet<ComplianceObligation> ComplianceObligations => Set<ComplianceObligation>();
+
+    public DbSet<ComplianceAttestation> ComplianceAttestations => Set<ComplianceAttestation>();
+
+    public DbSet<Workspace> Workspaces => Set<Workspace>();
+
+    public DbSet<SpaceAllocation> SpaceAllocations => Set<SpaceAllocation>();
+
+    public DbSet<OccupancyReading> OccupancyReadings => Set<OccupancyReading>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);

@@ -83,6 +83,7 @@ public sealed class DatabaseSeeder
         await SeedPermissionsAsync(cancellationToken);
         await SeedRolesAsync(cancellationToken);
         await SeedAdministratorAsync(cancellationToken);
+        await SeedHelpdeskDefaultsAsync(cancellationToken);
 
         if (_options.SeedDemoData)
         {
@@ -321,5 +322,48 @@ public sealed class DatabaseSeeder
         await _db.SaveChangesAsync(cancellationToken);
 
         _logger.LogInformation("Seeded demo data: site {SiteCode} with sample locations and asset categories.", site.Code);
+    }
+    /// <summary>
+    /// Starter helpdesk categories and estate-wide SLA targets, so the first person to
+    /// raise a ticket has something to choose and the helpdesk has a clock to work to.
+    /// Only on a helpdesk with no categories at all; edits afterwards are never undone.
+    /// </summary>
+    private async Task SeedHelpdeskDefaultsAsync(CancellationToken cancellationToken)
+    {
+        if (await _db.RequestCategories.AnyAsync(cancellationToken))
+        {
+            return;
+        }
+
+        (string Code, string Name, WorkOrderPriority Priority)[] categories =
+        {
+            ("HVAC", "Heating, cooling and ventilation", WorkOrderPriority.High),
+            ("ELEC", "Electrical and lighting", WorkOrderPriority.Medium),
+            ("PLUMB", "Plumbing, leaks and washrooms", WorkOrderPriority.High),
+            ("CLEAN", "Cleaning and waste", WorkOrderPriority.Low),
+            ("SEC", "Security and access", WorkOrderPriority.High),
+            ("OTHER", "Something else", WorkOrderPriority.Medium)
+        };
+
+        foreach (var (code, name, priority) in categories)
+        {
+            _db.RequestCategories.Add(new RequestCategory { Id = Guid.NewGuid(), Code = code, Name = name, DefaultPriority = priority, IsActive = true });
+        }
+
+        (WorkOrderPriority Priority, int Response, int Resolution)[] targets =
+        {
+            (WorkOrderPriority.Urgent, 15, 4 * 60),
+            (WorkOrderPriority.High, 60, 24 * 60),
+            (WorkOrderPriority.Medium, 4 * 60, 3 * 24 * 60),
+            (WorkOrderPriority.Low, 24 * 60, 10 * 24 * 60)
+        };
+
+        foreach (var (priority, response, resolution) in targets)
+        {
+            _db.SlaPolicies.Add(new SlaPolicy { Id = Guid.NewGuid(), Priority = priority, ResponseMinutes = response, ResolutionMinutes = resolution });
+        }
+
+        await _db.SaveChangesAsync(cancellationToken);
+        _logger.LogInformation("Seeded default helpdesk categories and SLA policies.");
     }
 }
