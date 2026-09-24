@@ -96,6 +96,33 @@ public static class ErrorCodes
     public const string InvalidDateRange = "validation.invalid_date_range";
     public const string DuplicateServiceLevel = "validation.duplicate_service_level";
 
+    // Helpdesk
+    public const string ServiceRequestNotFound = "service_request.not_found";
+    public const string ServiceRequestInvalidTransition = Domain.Entities.ServiceRequest.InvalidTransitionCode;
+    public const string ServiceRequestNotAssignee = "service_request.not_assignee";
+    public const string ServiceRequestInvalidAssignee = "service_request.invalid_assignee";
+    public const string ServiceRequestAlreadyEscalated = "service_request.already_escalated";
+    public const string InternalCommentNotAllowed = "service_request.internal_comment_not_allowed";
+    public const string RequestCategoryNotFound = "request_category.not_found";
+    public const string RequestCategoryInactive = "request_category.inactive";
+    public const string RequestCategoryCodeAlreadyInUse = "validation.request_category_code_already_in_use";
+    public const string SlaPolicyNotFound = "sla_policy.not_found";
+    public const string SlaPolicyAlreadyExists = "validation.sla_policy_already_exists";
+
+    // Compliance
+    public const string ObligationNotFound = "compliance.obligation_not_found";
+    public const string ObligationCodeAlreadyInUse = "validation.obligation_code_already_in_use";
+    public const string AttestationInFuture = "compliance.attestation_in_future";
+
+    // Space
+    public const string WorkspaceNotFound = "space.workspace_not_found";
+    public const string WorkspaceCodeAlreadyInUse = "validation.workspace_code_already_in_use";
+    public const string WorkspaceInactive = "space.workspace_inactive";
+    public const string WorkspaceFull = "space.workspace_full";
+    public const string AllocationNotFound = "space.allocation_not_found";
+    public const string AllocationHolderRequired = "validation.allocation_holder_required";
+    public const string DuplicateReading = "space.duplicate_reading";
+
     // Rules
     public const string SystemRoleImmutable = "role.system_role_immutable";
     public const string RoleInUse = "role.in_use";

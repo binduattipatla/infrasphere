@@ -7,6 +7,17 @@ public sealed class AuthOptions
 {
     public const string SectionName = "Auth";
 
+    /// <summary>The httpOnly cookie the refresh token travels in for browsers.</summary>
+    public const string RefreshCookieName = "infrasphere_refresh";
+
+    /// <summary>
+    /// Whether the refresh token is also returned in the response body. The browser does
+    /// not need it — the API sets it as an httpOnly cookie no script can read — so this is
+    /// off in production. It stays on for clients with no cookie jar (mobile, scripts,
+    /// the integration tests) that keep the token somewhere safer themselves.
+    /// </summary>
+    public bool ReturnRefreshTokenInBody { get; set; } = true;
+
     /// <summary>Whether strangers may create their own account. Off for production estates.</summary>
     public bool SelfRegistrationEnabled { get; set; } = true;
 

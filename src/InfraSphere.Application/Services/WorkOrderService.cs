@@ -56,6 +56,7 @@ public sealed class WorkOrderService : IWorkOrderService
     private readonly ICurrentUser _currentUser;
     private readonly MaintenanceOptions _options;
     private readonly IVendorAccess _vendors;
+    private readonly IServiceRequestLink _serviceRequests;
 
     public WorkOrderService(
         IWorkOrderRepository workOrders,
@@ -69,7 +70,8 @@ public sealed class WorkOrderService : IWorkOrderService
         IAuditLogger audit,
         ICurrentUser currentUser,
         MaintenanceOptions options,
-        IVendorAccess vendors)
+        IVendorAccess vendors,
+        IServiceRequestLink serviceRequests)
     {
         _workOrders = workOrders;
         _assets = assets;
@@ -83,6 +85,7 @@ public sealed class WorkOrderService : IWorkOrderService
         _currentUser = currentUser;
         _options = options;
         _vendors = vendors;
+        _serviceRequests = serviceRequests;
     }
 
     // -----------------------------------------------------------------
@@ -352,6 +355,12 @@ public sealed class WorkOrderService : IWorkOrderService
                 Notes = $"{workOrder.Reference}: {workOrder.Title}",
                 Details = System.Text.Json.JsonSerializer.Serialize(new { workOrderId = workOrder.Id })
             });
+        }
+
+        // Escalation runs both ways: the ticket that raised this work is resolved by it.
+        if (action == WorkOrderAction.Complete && workOrder.ServiceRequestId is { } ticketId)
+        {
+            await _serviceRequests.ResolveFromWorkOrderAsync(ticketId, workOrder.Reference, notes, now, cancellationToken);
         }
 
         if (action is WorkOrderAction.Approve or WorkOrderAction.Reject or WorkOrderAction.Verify or WorkOrderAction.Cancel)

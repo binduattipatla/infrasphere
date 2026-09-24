@@ -1,9 +1,12 @@
 using InfraSphere.Application.Common;
 using InfraSphere.Application.DTOs.Assets;
 using InfraSphere.Application.DTOs.Auth;
+using InfraSphere.Application.DTOs.Compliance;
+using InfraSphere.Application.DTOs.Helpdesk;
 using InfraSphere.Application.DTOs.Maintenance;
 using InfraSphere.Application.DTOs.Roles;
 using InfraSphere.Application.DTOs.Sites;
+using InfraSphere.Application.DTOs.Space;
 using InfraSphere.Application.DTOs.Users;
 using InfraSphere.Application.DTOs.Vendors;
 
@@ -216,4 +219,97 @@ public interface IVendorService
     Task<Result<VendorEvaluationResponse>> EvaluateAsync(Guid vendorId, CreateVendorEvaluationRequest request, CancellationToken cancellationToken = default);
 
     Task<Result<VendorPerformanceResponse>> GetPerformanceAsync(Guid vendorId, DateOnly? from, DateOnly? to, CancellationToken cancellationToken = default);
+}
+
+/// <summary>
+/// Helpdesk tickets. The helpdesk sees tickets in its site scope; everyone else sees the
+/// tickets they raised.
+/// </summary>
+public interface IServiceRequestService
+{
+    Task<Result<PagedResult<ServiceRequestSummaryResponse>>> SearchAsync(ServiceRequestSearchQuery query, CancellationToken cancellationToken = default);
+
+    Task<Result<ServiceRequestDetailResponse>> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
+
+    /// <summary>Every active site — where a ticket may be raised. Not scoped: anyone may report a problem anywhere.</summary>
+    Task<Result<IReadOnlyList<HelpdeskSiteResponse>>> ListSitesAsync(CancellationToken cancellationToken = default);
+
+    Task<Result<IReadOnlyList<HelpdeskSiteResponse>>> ListLocationsAsync(Guid siteId, CancellationToken cancellationToken = default);
+
+    Task<Result<IReadOnlyList<AssigneeResponse>>> ListAgentsAsync(Guid siteId, CancellationToken cancellationToken = default);
+
+    Task<Result<ServiceRequestDetailResponse>> CreateAsync(CreateServiceRequestRequest request, CancellationToken cancellationToken = default);
+
+    Task<Result<ServiceRequestDetailResponse>> ApplyAsync(Guid id, ServiceRequestAction action, ServiceRequestActionRequest request, CancellationToken cancellationToken = default);
+
+    Task<Result<ServiceRequestDetailResponse>> AddCommentAsync(Guid id, AddRequestCommentRequest request, CancellationToken cancellationToken = default);
+
+    Task<Result<ServiceRequestDetailResponse>> RateAsync(Guid id, RateServiceRequestRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>Raises a work order from the ticket. Completing that work order resolves the ticket.</summary>
+    Task<Result<ServiceRequestDetailResponse>> EscalateAsync(Guid id, EscalateServiceRequestRequest request, CancellationToken cancellationToken = default);
+}
+
+public interface IHelpdeskConfigurationService
+{
+    Task<Result<IReadOnlyList<RequestCategoryResponse>>> ListCategoriesAsync(bool includeInactive, CancellationToken cancellationToken = default);
+
+    Task<Result<RequestCategoryResponse>> CreateCategoryAsync(RequestCategoryRequest request, CancellationToken cancellationToken = default);
+
+    Task<Result<RequestCategoryResponse>> UpdateCategoryAsync(Guid id, RequestCategoryRequest request, CancellationToken cancellationToken = default);
+
+    Task<Result<IReadOnlyList<SlaPolicyResponse>>> ListPoliciesAsync(CancellationToken cancellationToken = default);
+
+    Task<Result<SlaPolicyResponse>> CreatePolicyAsync(SlaPolicyRequest request, CancellationToken cancellationToken = default);
+
+    Task<Result<SlaPolicyResponse>> UpdatePolicyAsync(Guid id, SlaPolicyRequest request, CancellationToken cancellationToken = default);
+
+    Task<Result> DeletePolicyAsync(Guid id, CancellationToken cancellationToken = default);
+}
+
+public interface IHelpdeskHousekeeping
+{
+    /// <summary>Closes resolved tickets older than the auto-close window. Returns how many.</summary>
+    Task<int> CloseResolvedAsync(DateTime utcNow, CancellationToken cancellationToken = default);
+}
+
+public interface IComplianceService
+{
+    Task<Result<PagedResult<ObligationSummaryResponse>>> SearchAsync(ObligationSearchQuery query, CancellationToken cancellationToken = default);
+
+    /// <summary>Counts by status, overall and per site and regime, within the caller's scope.</summary>
+    Task<Result<ComplianceSummaryResponse>> SummariseAsync(CancellationToken cancellationToken = default);
+
+    Task<Result<ObligationDetailResponse>> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
+
+    Task<Result<ObligationDetailResponse>> CreateAsync(CreateObligationRequest request, CancellationToken cancellationToken = default);
+
+    Task<Result<ObligationDetailResponse>> UpdateAsync(Guid id, UpdateObligationRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>Records a check and its evidence. A pass moves the next due date; a fail can raise a corrective work order.</summary>
+    Task<Result<ObligationDetailResponse>> AttestAsync(Guid id, RecordAttestationRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>The platform audit trail. Not site-scoped: it is a security record, gated by <c>audit.read</c>.</summary>
+    Task<Result<PagedResult<AuditLogResponse>>> SearchAuditTrailAsync(AuditSearchQuery query, CancellationToken cancellationToken = default);
+}
+
+public interface ISpaceService
+{
+    Task<Result<IReadOnlyList<WorkspaceResponse>>> ListWorkspacesAsync(Guid siteId, Guid? locationId, CancellationToken cancellationToken = default);
+
+    Task<Result<WorkspaceResponse>> GetWorkspaceAsync(Guid id, CancellationToken cancellationToken = default);
+
+    Task<Result<IReadOnlyList<AllocationResponse>>> ListAllocationsAsync(Guid workspaceId, CancellationToken cancellationToken = default);
+
+    Task<Result<WorkspaceResponse>> CreateWorkspaceAsync(CreateWorkspaceRequest request, CancellationToken cancellationToken = default);
+
+    Task<Result<WorkspaceResponse>> UpdateWorkspaceAsync(Guid id, UpdateWorkspaceRequest request, CancellationToken cancellationToken = default);
+
+    Task<Result<WorkspaceResponse>> AllocateAsync(Guid workspaceId, AllocateWorkspaceRequest request, CancellationToken cancellationToken = default);
+
+    Task<Result<WorkspaceResponse>> EndAllocationAsync(Guid workspaceId, Guid allocationId, EndAllocationRequest request, CancellationToken cancellationToken = default);
+
+    Task<Result> RecordOccupancyAsync(RecordOccupancyRequest request, CancellationToken cancellationToken = default);
+
+    Task<Result<UtilisationResponse>> GetUtilisationAsync(Guid siteId, DateOnly? from, DateOnly? to, CancellationToken cancellationToken = default);
 }

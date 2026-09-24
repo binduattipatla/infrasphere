@@ -44,9 +44,13 @@ public sealed record LoginRequest
     public string Password { get; init; } = string.Empty;
 }
 
+/// <summary>
+/// The refresh token, in the body. A browser sends nothing here and the API reads the
+/// httpOnly cookie instead; a token in the body wins over the cookie.
+/// </summary>
 public sealed record RefreshTokenRequest
 {
-    [Required, StringLength(512)]
+    [StringLength(512)]
     public string RefreshToken { get; init; } = string.Empty;
 }
 
