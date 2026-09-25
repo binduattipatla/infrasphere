@@ -1,7 +1,9 @@
 using InfraSphere.Application.Abstractions;
+using InfraSphere.Application.Common;
 using InfraSphere.Application.DTOs.Auth;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 
 namespace InfraSphere.Api.Controllers;
 
@@ -16,8 +18,15 @@ namespace InfraSphere.Api.Controllers;
 public sealed class AuthController : ApiControllerBase
 {
     private readonly IAuthService _authService;
+    private readonly AuthOptions _options;
+    private readonly IWebHostEnvironment _environment;
 
-    public AuthController(IAuthService authService) => _authService = authService;
+    public AuthController(IAuthService authService, AuthOptions options, IWebHostEnvironment environment)
+    {
+        _authService = authService;
+        _options = options;
+        _environment = environment;
+    }
 
     /// <summary>Creates an account and, unless email confirmation is required, signs the user in.</summary>
     [HttpPost("register")]
@@ -27,7 +36,15 @@ public sealed class AuthController : ApiControllerBase
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Register([FromBody] RegisterRequest request, CancellationToken cancellationToken)
-        => ToActionResult(await _authService.RegisterAsync(request, cancellationToken));
+    {
+        var result = await _authService.RegisterAsync(request, cancellationToken);
+        if (result.Succeeded && result.Value!.Session is { } session)
+        {
+            return Ok(result.Value with { Session = IssueCookie(session) });
+        }
+
+        return ToActionResult(result);
+    }
 
     /// <summary>Exchanges an email and password for an access token and a refresh token.</summary>
     [HttpPost("login")]
@@ -35,7 +52,7 @@ public sealed class AuthController : ApiControllerBase
     [ProducesResponseType(typeof(AuthResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> Login([FromBody] LoginRequest request, CancellationToken cancellationToken)
-        => ToActionResult(await _authService.LoginAsync(request, cancellationToken));
+        => SessionResult(await _authService.LoginAsync(request, cancellationToken));
 
     /// <summary>
     /// Exchanges a refresh token for a new pair. The presented token is consumed, so the
@@ -45,8 +62,20 @@ public sealed class AuthController : ApiControllerBase
     [AllowAnonymous]
     [ProducesResponseType(typeof(AuthResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    public async Task<IActionResult> Refresh([FromBody] RefreshTokenRequest request, CancellationToken cancellationToken)
-        => ToActionResult(await _authService.RefreshAsync(request, cancellationToken));
+    public async Task<IActionResult> Refresh(
+        [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] RefreshTokenRequest? request,
+        CancellationToken cancellationToken)
+    {
+        var result = await _authService.RefreshAsync(WithCookieToken(request), cancellationToken);
+        if (!result.Succeeded)
+        {
+            // A refused refresh is final — expired, revoked, or reuse detected. A cookie
+            // that can never work again is cleared, so the browser stops sending it.
+            ClearCookie();
+        }
+
+        return SessionResult(result);
+    }
 
     /// <summary>
     /// Ends the session the refresh token belongs to. Reports success even for an unknown
@@ -55,8 +84,14 @@ public sealed class AuthController : ApiControllerBase
     [HttpPost("logout")]
     [AllowAnonymous]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
-    public async Task<IActionResult> Logout([FromBody] RefreshTokenRequest request, CancellationToken cancellationToken)
-        => ToActionResult(await _authService.LogoutAsync(request, cancellationToken));
+    public async Task<IActionResult> Logout(
+        [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] RefreshTokenRequest? request,
+        CancellationToken cancellationToken)
+    {
+        var result = await _authService.LogoutAsync(WithCookieToken(request), cancellationToken);
+        ClearCookie();
+        return ToActionResult(result);
+    }
 
     /// <summary>Revokes every refresh token the signed-in user holds and invalidates their access tokens.</summary>
     [HttpPost("logout-everywhere")]
@@ -64,7 +99,11 @@ public sealed class AuthController : ApiControllerBase
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> LogoutEverywhere(CancellationToken cancellationToken)
-        => ToActionResult(await _authService.LogoutEverywhereAsync(RequireCurrentUserId(), cancellationToken));
+    {
+        var result = await _authService.LogoutEverywhereAsync(RequireCurrentUserId(), cancellationToken);
+        ClearCookie();
+        return ToActionResult(result);
+    }
 
     /// <summary>
     /// Starts a password reset. Always returns the same message whether or not the address
@@ -103,4 +142,41 @@ public sealed class AuthController : ApiControllerBase
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> Me(CancellationToken cancellationToken)
         => ToActionResult(await _authService.GetCurrentUserAsync(RequireCurrentUserId(), cancellationToken));
+
+    // -----------------------------------------------------------------
+    // The refresh cookie
+    // -----------------------------------------------------------------
+
+    private IActionResult SessionResult(Result<AuthResponse> result) =>
+        result.Succeeded ? Ok(IssueCookie(result.Value!)) : ToActionResult(result);
+
+    /// <summary>
+    /// Sets the refresh token as an httpOnly cookie no script on the page can read, scoped
+    /// to the auth endpoints so it is sent nowhere else. Removes it from the body unless
+    /// configuration says a cookie-less client needs it there.
+    /// </summary>
+    private AuthResponse IssueCookie(AuthResponse session)
+    {
+        Response.Cookies.Append(AuthOptions.RefreshCookieName, session.RefreshToken, CookieOptions(session.RefreshTokenExpiresAtUtc));
+        return _options.ReturnRefreshTokenInBody ? session : session with { RefreshToken = string.Empty };
+    }
+
+    private void ClearCookie() =>
+        Response.Cookies.Delete(AuthOptions.RefreshCookieName, CookieOptions(expires: null));
+
+    private RefreshTokenRequest WithCookieToken(RefreshTokenRequest? request) =>
+        !string.IsNullOrWhiteSpace(request?.RefreshToken)
+            ? request
+            : new RefreshTokenRequest { RefreshToken = Request.Cookies[AuthOptions.RefreshCookieName] ?? string.Empty };
+
+    private CookieOptions CookieOptions(DateTime? expires) => new()
+    {
+        HttpOnly = true,
+        // Plain http only in Development; browsers treat http://localhost as secure anyway.
+        Secure = Request.IsHttps || !_environment.IsDevelopment(),
+        SameSite = SameSiteMode.Strict,
+        Path = "/api/v1/auth",
+        Expires = expires is { } at ? new DateTimeOffset(DateTime.SpecifyKind(at, DateTimeKind.Utc)) : null,
+        IsEssential = true
+    };
 }

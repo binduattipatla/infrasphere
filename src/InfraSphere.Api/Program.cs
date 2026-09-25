@@ -12,6 +12,7 @@ using InfraSphere.Infrastructure.Persistence.Seed;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
@@ -42,6 +43,7 @@ builder.Services.AddScoped<IRequestContext, RequestContext>();
 
 // Raises planned maintenance on a timer. Idempotent, so safe however many instances run it.
 builder.Services.AddHostedService<InfraSphere.Api.BackgroundJobs.PpmScheduler>();
+builder.Services.AddHostedService<InfraSphere.Api.BackgroundJobs.HelpdeskScheduler>();
 
 builder.Services
     .AddControllers()
@@ -124,7 +126,46 @@ builder.Services
     .AddHealthChecks()
     .AddDbContextCheck<InfraSphereDbContext>("database", tags: new[] { "ready" });
 
+// Behind a reverse proxy or load balancer the connection's address is the proxy's. With
+// this on, X-Forwarded-For and -Proto from the configured proxies are trusted, so audit
+// entries record the real client and HTTPS redirection sees the real scheme.
+var forwarded = builder.Configuration.GetSection("ForwardedHeaders");
+var forwardedHeadersEnabled = forwarded.GetValue("Enabled", defaultValue: false);
+if (forwardedHeadersEnabled)
+{
+    builder.Services.Configure<ForwardedHeadersOptions>(options =>
+    {
+        options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+        options.ForwardLimit = forwarded.GetValue("ForwardLimit", defaultValue: 1);
+
+        foreach (var proxy in forwarded.GetSection("KnownProxies").Get<string[]>() ?? Array.Empty<string>())
+        {
+            options.KnownProxies.Add(System.Net.IPAddress.Parse(proxy));
+        }
+
+        foreach (var network in forwarded.GetSection("KnownNetworks").Get<string[]>() ?? Array.Empty<string>())
+        {
+            var parts = network.Split('/');
+            options.KnownNetworks.Add(new IPNetwork(System.Net.IPAddress.Parse(parts[0]), int.Parse(parts[1])));
+        }
+    });
+}
+
 var app = builder.Build();
+
+// `dotnet InfraSphere.Api.dll --migrate-only` applies migrations and seeds, then exits:
+// the release step that lets Database:MigrateOnStartup stay off in production.
+if (args.Contains("--migrate-only"))
+{
+    await app.InitialiseDatabaseAsync(forceMigrate: true);
+    return;
+}
+
+if (forwardedHeadersEnabled)
+{
+    // First of all, so everything after it sees the client's address and scheme.
+    app.UseForwardedHeaders();
+}
 
 // ---------------------------------------------------------------------
 // Pipeline

@@ -98,7 +98,7 @@ public static class DatabaseStartupExtensions
     /// keeps the permission catalogue in step with the code.
     /// </para>
     /// </remarks>
-    public static async Task InitialiseDatabaseAsync(this WebApplication app)
+    public static async Task InitialiseDatabaseAsync(this WebApplication app, bool forceMigrate = false)
     {
         using var scope = app.Services.CreateScope();
         var services = scope.ServiceProvider;
@@ -106,7 +106,7 @@ public static class DatabaseStartupExtensions
 
         try
         {
-            if (app.Configuration.GetValue("Database:MigrateOnStartup", defaultValue: false))
+            if (forceMigrate || app.Configuration.GetValue("Database:MigrateOnStartup", defaultValue: false))
             {
                 var db = services.GetRequiredService<InfraSphereDbContext>();
                 logger.LogInformation("Applying database migrations…");
