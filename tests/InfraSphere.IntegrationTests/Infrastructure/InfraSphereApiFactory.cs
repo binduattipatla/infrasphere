@@ -79,6 +79,9 @@ public sealed class InfraSphereApiFactory : WebApplicationFactory<Program>, IAsy
         // Tests raise planned work explicitly through the endpoint; a timer firing in the
         // middle of one would make counts depend on when it ran.
         SetSetting("Maintenance__SchedulerEnabled", "false");
+        SetSetting("Helpdesk__SchedulerEnabled", "false");
+        // The tests are a cookie-less client: they read the refresh token from the body.
+        SetSetting("Auth__ReturnRefreshTokenInBody", "true");
 
         // Revocation is asserted on the very next request, so the stamp is never cached.
         SetSetting("Auth__SecurityStampCacheDuration", "00:00:00");

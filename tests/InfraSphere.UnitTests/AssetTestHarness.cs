@@ -40,6 +40,74 @@ public sealed class AssetTestHarness
 
     public FakeMaintenanceStore MaintenanceStore { get; }
 
+    public FakeComplianceStore ComplianceStore { get; } = new();
+
+    public ComplianceService Compliance => new(
+        new FakeComplianceRepository(ComplianceStore),
+        new FakeAuditTrailRepository(),
+        new FakeAssetRepository(AssetStore),
+        new FakeSiteRepository(Store),
+        new FakeUserRepository(Store),
+        WorkOrders,
+        Scope(),
+        new FakeUnitOfWork(Store),
+        Clock,
+        new FakeAuditLogger(Store),
+        CurrentUser);
+
+    public SpaceService Space => new(
+        new FakeSpaceRepository(ComplianceStore, AssetStore),
+        new FakeLocationRepository(AssetStore),
+        new FakeSiteRepository(Store),
+        new FakeUserRepository(Store),
+        Scope(),
+        new FakeUnitOfWork(Store),
+        Clock,
+        new FakeAuditLogger(Store),
+        CurrentUser);
+
+    public FakeHelpdeskStore HelpdeskStore { get; } = new();
+
+    public HelpdeskOptions HelpdeskOptions { get; } = new();
+
+    public ServiceRequestLink ServiceRequestLink => new(new FakeServiceRequestRepository(HelpdeskStore), CurrentUser);
+
+    public ServiceRequestService Helpdesk => new(
+        new FakeServiceRequestRepository(HelpdeskStore),
+        new FakeHelpdeskConfigurationRepository(HelpdeskStore),
+        new FakeHelpdeskAgentDirectory(Store),
+        new FakeSiteRepository(Store),
+        new FakeLocationRepository(AssetStore),
+        new FakeAssetRepository(AssetStore),
+        WorkOrders,
+        Scope(),
+        new FakeUnitOfWork(Store),
+        Clock,
+        new FakeAuditLogger(Store),
+        CurrentUser);
+
+    public HelpdeskConfigurationService HelpdeskConfiguration => new(
+        new FakeHelpdeskConfigurationRepository(HelpdeskStore),
+        new FakeUnitOfWork(Store),
+        new FakeAuditLogger(Store),
+        CurrentUser);
+
+    public HelpdeskHousekeeping HelpdeskHousekeeping => new(new FakeServiceRequestRepository(HelpdeskStore), new FakeUnitOfWork(Store), HelpdeskOptions);
+
+    public RequestCategory GivenRequestCategory(string code, WorkOrderPriority defaultPriority = WorkOrderPriority.Medium, bool isActive = true)
+    {
+        var category = new RequestCategory { Id = Guid.NewGuid(), Code = code, Name = code, DefaultPriority = defaultPriority, IsActive = isActive };
+        HelpdeskStore.Categories.Add(category);
+        return category;
+    }
+
+    public SlaPolicy GivenSlaPolicy(WorkOrderPriority priority, int responseMinutes, int resolutionMinutes, RequestCategory? category = null)
+    {
+        var policy = new SlaPolicy { Id = Guid.NewGuid(), CategoryId = category?.Id, Priority = priority, ResponseMinutes = responseMinutes, ResolutionMinutes = resolutionMinutes };
+        HelpdeskStore.Policies.Add(policy);
+        return policy;
+    }
+
     public List<Vendor> Vendors { get; } = new();
 
     public List<VendorEvaluation> Evaluations { get; } = new();
@@ -72,7 +140,8 @@ public sealed class AssetTestHarness
         new FakeAuditLogger(Store),
         CurrentUser,
         MaintenanceOptions,
-        VendorAccess);
+        VendorAccess,
+        ServiceRequestLink);
 
     public Vendor GivenVendor(string code, VendorStatus status = VendorStatus.Active, DateOnly? insuredUntil = null)
     {
@@ -103,7 +172,8 @@ public sealed class AssetTestHarness
         new FakeAuditLogger(Store),
         CurrentUser,
         MaintenanceOptions,
-        new FakeVendorAccess(MaintenanceStore, CurrentUser));
+        new FakeVendorAccess(MaintenanceStore, CurrentUser),
+        ServiceRequestLink);
 
     public PpmGenerator Generator => new(
         new FakeMaintenancePlanRepository(MaintenanceStore),
