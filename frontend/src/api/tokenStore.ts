@@ -1,22 +1,20 @@
 /**
- * Where the two tokens live in the browser.
+ * Where the tokens live in the browser.
  *
  * The access token is held in a module variable and never written to storage: it is the
  * credential that actually opens doors, and anything in `localStorage` is readable by any
- * script that ends up on the page. Keeping it in memory means a page reload loses it,
- * which is fine — the refresh token buys a new one.
+ * script that ends up on the page. A page reload loses it, which is fine — the refresh
+ * token buys a new one.
  *
- * The refresh token does have to survive a reload, so it goes in `localStorage`. That is
- * the weaker half of this design and it is a deliberate, temporary trade-off: the API
- * currently returns the refresh token in the response body, so the browser has to put it
- * somewhere. The intended end state is for the API to set it as an httpOnly, Secure,
- * SameSite=Strict cookie scoped to the refresh endpoint, at which point this module keeps
- * only the access token and the storage below goes away. Rotation and reuse detection on
- * the server are what limit the damage until then: a stolen refresh token works once, and
- * using it ends every session for that user.
+ * The refresh token is an httpOnly, SameSite=Strict cookie that the API sets and only the
+ * API can read; no script here ever sees it. What this module keeps is a flag saying a
+ * session exists, so a reload knows to try a refresh. If an API is configured to return
+ * the token in the body as well (`Auth:ReturnRefreshTokenInBody`, for cookie-less
+ * clients), it is kept and sent as before — but a browser deployment should leave that off.
  */
 
 const REFRESH_TOKEN_KEY = 'infrasphere.refreshToken'
+const SESSION_KEY = 'infrasphere.session'
 
 let accessToken: string | null = null
 let accessTokenExpiresAt: number | null = null
@@ -40,25 +38,42 @@ export function accessTokenNeedsRefresh(skewMs = 30_000): boolean {
   return Date.now() >= accessTokenExpiresAt - skewMs
 }
 
+/** The refresh token, only when the API returned it in the body. Usually null: it is in a cookie. */
 export function getRefreshToken(): string | null {
   try {
     return localStorage.getItem(REFRESH_TOKEN_KEY)
   } catch {
-    // Private browsing, or storage disabled. The session simply will not survive a
-    // reload; everything else still works.
     return null
   }
 }
 
+/** Whether there is a session a refresh could restore — by cookie or by stored token. */
+export function hasRefreshSession(): boolean {
+  try {
+    return localStorage.getItem(SESSION_KEY) !== null || localStorage.getItem(REFRESH_TOKEN_KEY) !== null
+  } catch {
+    // Storage disabled: try anyway; the cookie may still be there.
+    return true
+  }
+}
+
+/**
+ * Records a new session. An empty token means the API kept it in the cookie, which is the
+ * normal case; `null` means the session is over.
+ */
 export function setRefreshToken(token: string | null): void {
   try {
     if (token === null) {
       localStorage.removeItem(REFRESH_TOKEN_KEY)
-    } else {
-      localStorage.setItem(REFRESH_TOKEN_KEY, token)
+      localStorage.removeItem(SESSION_KEY)
+      return
     }
+
+    localStorage.setItem(SESSION_KEY, '1')
+    if (token) localStorage.setItem(REFRESH_TOKEN_KEY, token)
+    else localStorage.removeItem(REFRESH_TOKEN_KEY)
   } catch {
-    // Ignore: an unstorable refresh token is a degraded session, not a broken one.
+    // Ignore: an unstorable flag is a degraded session, not a broken one.
   }
 }
 

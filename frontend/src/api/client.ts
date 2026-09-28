@@ -4,6 +4,7 @@ import {
   clearTokens,
   getAccessToken,
   getRefreshToken,
+  hasRefreshSession,
   setAccessToken,
   setRefreshToken,
 } from './tokenStore'
@@ -49,13 +50,13 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
 
   // Refresh proactively when the token is about to expire, so the common case is one
   // request rather than a 401 followed by a retry.
-  if (canRefresh && getRefreshToken() && accessTokenNeedsRefresh()) {
+  if (canRefresh && hasRefreshSession() && accessTokenNeedsRefresh()) {
     await refreshAccessToken()
   }
 
   let response = await send(path, method, body, anonymous, signal)
 
-  if (response.status === 401 && canRefresh && getRefreshToken()) {
+  if (response.status === 401 && canRefresh && hasRefreshSession()) {
     const renewed = await refreshAccessToken()
     if (renewed) {
       response = await send(path, method, body, anonymous, signal)
@@ -94,7 +95,9 @@ async function send(
     }
   }
 
-  const init: RequestInit = { method, headers }
+  // The refresh token is an httpOnly cookie; include credentials so it reaches the auth
+  // endpoints even when the API is on another origin. CORS on the API names the origins.
+  const init: RequestInit = { method, headers, credentials: 'include' }
   if (body !== undefined) init.body = JSON.stringify(body)
   if (signal) init.signal = signal
 
@@ -120,8 +123,9 @@ export function refreshAccessToken(): Promise<string | null> {
   }
 
   refreshInFlight = (async () => {
-    const refreshToken = getRefreshToken()
-    if (!refreshToken) return null
+    if (!hasRefreshSession()) return null
+    // Usually undefined: the token is in the httpOnly cookie the browser sends itself.
+    const refreshToken = getRefreshToken() ?? undefined
 
     try {
       const response = await send('/auth/refresh', 'POST', { refreshToken }, true, undefined)

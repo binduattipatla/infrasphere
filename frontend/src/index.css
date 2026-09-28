@@ -899,3 +899,50 @@ code {
     gap: var(--space-1);
   }
 }
+
+/* Satisfaction rating */
+
+.rating {
+  display: flex;
+  gap: var(--space-1);
+  margin-bottom: var(--space-4);
+}
+
+.rating__star {
+  padding: 0 var(--space-1);
+  font-size: 32px;
+  line-height: 1;
+  color: var(--border-strong);
+  cursor: pointer;
+  background: none;
+  border: 0;
+}
+
+.rating__star--on {
+  color: var(--warning);
+}
+
+/* Figures */
+
+.stat {
+  font-size: 24px;
+  font-weight: 650;
+}
+
+.form-grid--top {
+  align-items: start;
+  gap: var(--space-5);
+}
+
+.audit-details {
+  max-width: 420px;
+  word-break: break-word;
+}
+
+.form-row .field {
+  margin-bottom: 0;
+}
+
+.form-row {
+  gap: var(--space-3);
+}

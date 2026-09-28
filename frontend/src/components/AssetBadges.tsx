@@ -1,8 +1,11 @@
 import type {
   AssetCriticality,
   AssetStatus,
+  AttestationOutcome,
+  ComplianceStatus,
   ContractStatus,
   InsuranceStanding,
+  ServiceRequestStatus,
   UserStatus,
   VendorStatus,
   WorkOrderPriority,
@@ -105,4 +108,41 @@ export function InsuranceBadge({ standing }: { standing: InsuranceStanding }) {
 
 export function ContractStatusBadge({ status }: { status: ContractStatus }) {
   return <Badge tone={CONTRACT_TONES[status]}>{status}</Badge>
+}
+
+const REQUEST_STATUS_TONES: Record<ServiceRequestStatus, BadgeTone> = {
+  New: 'info',
+  Assigned: 'info',
+  InProgress: 'warning',
+  AwaitingRequester: 'neutral',
+  AwaitingParts: 'neutral',
+  Resolved: 'success',
+  Closed: 'neutral',
+  Cancelled: 'neutral',
+}
+
+export function RequestStatusBadge({ status }: { status: ServiceRequestStatus }) {
+  return <Badge tone={REQUEST_STATUS_TONES[status]}>{humanize(status)}</Badge>
+}
+
+const COMPLIANCE_TONES: Record<ComplianceStatus, BadgeTone> = {
+  Compliant: 'success',
+  DueSoon: 'warning',
+  Overdue: 'danger',
+  NonCompliant: 'danger',
+  Inactive: 'neutral',
+}
+
+const OUTCOME_TONES: Record<AttestationOutcome, BadgeTone> = {
+  Pass: 'success',
+  PassWithObservations: 'warning',
+  Fail: 'danger',
+}
+
+export function ComplianceStatusBadge({ status }: { status: ComplianceStatus }) {
+  return <Badge tone={COMPLIANCE_TONES[status]}>{humanize(status)}</Badge>
+}
+
+export function OutcomeBadge({ outcome }: { outcome: AttestationOutcome }) {
+  return <Badge tone={OUTCOME_TONES[outcome]}>{humanize(outcome)}</Badge>
 }

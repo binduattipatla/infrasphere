@@ -5,6 +5,7 @@ import { refreshAccessToken, setSessionEndedHandler } from '@/api/client'
 import {
   clearTokens,
   getRefreshToken,
+  hasRefreshSession,
   setAccessToken,
   setRefreshToken,
 } from '@/api/tokenStore'
@@ -57,12 +58,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => setSessionEndedHandler(() => {})
   }, [endSession])
 
-  // On first load, try to turn a stored refresh token back into a session.
+  // On first load, try to turn the refresh cookie back into a session.
   useEffect(() => {
     let cancelled = false
 
     async function restore() {
-      if (!getRefreshToken()) {
+      if (!hasRefreshSession()) {
         if (!cancelled) setIsRestoring(false)
         return
       }
@@ -114,14 +115,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   )
 
   const logout = useCallback(async () => {
-    const refreshToken = getRefreshToken()
+    const hadSession = hasRefreshSession()
+    const refreshToken = getRefreshToken() ?? undefined
 
     // Clear locally first. If the network call fails the user is still signed out here,
     // and the token expires on its own server-side.
     endSession()
 
-    if (refreshToken) {
+    if (hadSession) {
       try {
+        // The API revokes the session and clears the cookie.
         await authApi.logout(refreshToken)
       } catch {
         // Nothing useful to tell the user: they are signed out either way.

@@ -19,7 +19,8 @@ export const authApi = {
   login: (body: LoginRequest) =>
     request<AuthResponse>('/auth/login', { method: 'POST', body, anonymous: true }),
 
-  logout: (refreshToken: string) =>
+  /** The cookie identifies the session; a token is sent only if the API returned one in the body. */
+  logout: (refreshToken?: string) =>
     request<void>('/auth/logout', { method: 'POST', body: { refreshToken }, anonymous: true }),
 
   logoutEverywhere: () => request<void>('/auth/logout-everywhere', { method: 'POST' }),

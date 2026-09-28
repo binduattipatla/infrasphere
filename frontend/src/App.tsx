@@ -18,11 +18,16 @@ import { WorkOrderDetailPage } from '@/pages/maintenance/WorkOrderDetailPage'
 import { WorkOrderFormPage } from '@/pages/maintenance/WorkOrderFormPage'
 import { WorkOrdersPage } from '@/pages/maintenance/WorkOrdersPage'
 import { VendorDetailPage } from '@/pages/vendors/VendorDetailPage'
+import { HelpdeskSettingsPage } from '@/pages/helpdesk/HelpdeskSettingsPage'
+import { AuditTrailPage, CompliancePage, ObligationPage } from '@/pages/compliance/CompliancePages'
+import { SpacePage } from '@/pages/space/SpacePage'
+import { RequestDetailPage } from '@/pages/helpdesk/RequestDetailPage'
+import { NewRequestPage, RequestsPage } from '@/pages/helpdesk/RequestsPage'
 import { VendorsPage } from '@/pages/vendors/VendorsPage'
 import { ForgotPasswordPage } from '@/pages/ForgotPasswordPage'
 import { LoginPage } from '@/pages/LoginPage'
 import { OverviewPage } from '@/pages/OverviewPage'
-import { NotFoundPage, PlaceholderPage } from '@/pages/PlaceholderPage'
+import { NotFoundPage } from '@/pages/PlaceholderPage'
 import { RegisterPage } from '@/pages/RegisterPage'
 import { ResetPasswordPage } from '@/pages/ResetPasswordPage'
 
@@ -85,15 +90,33 @@ export function App() {
           </Route>
 
           <Route element={<ProtectedRoute anyOf={[Permissions.helpdesk.read]} />}>
-            <Route path="/helpdesk" element={<PlaceholderPage title="Helpdesk" sprint="Sprint 5" />} />
+            <Route path="/helpdesk" element={<RequestsPage />} />
+            <Route path="/helpdesk/requests/:id" element={<RequestDetailPage />} />
+          </Route>
+
+          <Route element={<ProtectedRoute anyOf={[Permissions.helpdesk.create]} />}>
+            <Route path="/helpdesk/new" element={<NewRequestPage />} />
+          </Route>
+
+          <Route element={<ProtectedRoute anyOf={[Permissions.helpdesk.manageSla]} />}>
+            <Route path="/helpdesk/settings" element={<HelpdeskSettingsPage />} />
           </Route>
 
           <Route element={<ProtectedRoute anyOf={[Permissions.compliance.read]} />}>
-            <Route path="/compliance" element={<PlaceholderPage title="Compliance" sprint="Sprint 6" />} />
+            <Route path="/compliance" element={<CompliancePage />} />
+            <Route path="/compliance/obligations/:id" element={<ObligationPage />} />
+          </Route>
+
+          <Route element={<ProtectedRoute anyOf={[Permissions.compliance.manage]} />}>
+            <Route path="/compliance/new" element={<ObligationPage />} />
+          </Route>
+
+          <Route element={<ProtectedRoute anyOf={[Permissions.audit.read]} />}>
+            <Route path="/compliance/audit-trail" element={<AuditTrailPage />} />
           </Route>
 
           <Route element={<ProtectedRoute anyOf={[Permissions.space.read]} />}>
-            <Route path="/space" element={<PlaceholderPage title="Space utilisation" sprint="Sprint 7" />} />
+            <Route path="/space" element={<SpacePage />} />
           </Route>
 
           <Route element={<ProtectedRoute anyOf={[Permissions.users.read]} />}>

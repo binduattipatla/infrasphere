@@ -893,3 +893,308 @@ export interface VendorSearchQuery {
   sortBy?: 'name' | 'code' | 'insuranceExpiresOn'
   sortDescending?: boolean
 }
+
+// ---------------------------------------------------------------------------
+// Helpdesk
+// ---------------------------------------------------------------------------
+
+export const SERVICE_REQUEST_STATUSES = [
+  'New',
+  'Assigned',
+  'InProgress',
+  'AwaitingRequester',
+  'AwaitingParts',
+  'Resolved',
+  'Closed',
+  'Cancelled',
+] as const
+export type ServiceRequestStatus = (typeof SERVICE_REQUEST_STATUSES)[number]
+
+export type ServiceRequestAction =
+  | 'Assign'
+  | 'Start'
+  | 'AwaitRequester'
+  | 'AwaitParts'
+  | 'Resume'
+  | 'Resolve'
+  | 'Reopen'
+  | 'Close'
+  | 'Cancel'
+
+export interface ServiceRequestSummary {
+  id: string
+  reference: string
+  title: string
+  status: ServiceRequestStatus
+  priority: WorkOrderPriority
+  categoryName: string
+  siteId: string
+  siteCode: string
+  locationName?: string
+  requesterName?: string
+  assignedToUserId?: string
+  assignedToName?: string
+  createdAtUtc: string
+  resolutionDueAtUtc?: string
+  isPaused: boolean
+  isResponseBreached: boolean
+  isResolutionBreached: boolean
+}
+
+export interface RequestComment {
+  id: string
+  authorName?: string
+  actorEmail?: string
+  body: string
+  isInternal: boolean
+  fromRequester: boolean
+  createdAtUtc: string
+}
+
+export interface ServiceRequestDetail {
+  id: string
+  reference: string
+  title: string
+  description?: string
+  status: ServiceRequestStatus
+  priority: WorkOrderPriority
+  categoryId: string
+  categoryName: string
+  siteId: string
+  siteCode: string
+  siteName: string
+  locationId?: string
+  locationPath?: string
+  assetId?: string
+  assetTag?: string
+  assetName?: string
+  requesterUserId?: string
+  requesterName?: string
+  requesterEmail?: string
+  assignedToUserId?: string
+  assignedToName?: string
+  responseTargetMinutes?: number
+  resolutionTargetMinutes?: number
+  responseDueAtUtc?: string
+  resolutionDueAtUtc?: string
+  firstRespondedAtUtc?: string
+  resolvedAtUtc?: string
+  resolutionNotes?: string
+  closedAtUtc?: string
+  cancelledAtUtc?: string
+  pausedMinutes: number
+  isPaused: boolean
+  elapsedActiveMinutes: number
+  isResponseBreached: boolean
+  isResolutionBreached: boolean
+  workOrderId?: string
+  workOrderReference?: string
+  workOrderStatus?: WorkOrderStatus
+  satisfactionRating?: number
+  satisfactionComment?: string
+  createdAtUtc: string
+  version: number
+  comments: RequestComment[]
+  availableActions: ServiceRequestAction[]
+  canComment: boolean
+  canCommentInternally: boolean
+  canRate: boolean
+  canEscalate: boolean
+}
+
+export interface CreateServiceRequestRequest {
+  title: string
+  description?: string | null
+  siteId: string
+  locationId?: string | null
+  assetId?: string | null
+  categoryId: string
+  priority?: WorkOrderPriority | null
+}
+
+export interface ServiceRequestSearchQuery {
+  search?: string
+  siteId?: string
+  status?: ServiceRequestStatus
+  priority?: WorkOrderPriority
+  categoryId?: string
+  assignedToMe?: boolean
+  unassigned?: boolean
+  breachedOnly?: boolean
+  includeClosed?: boolean
+  page?: number
+  pageSize?: number
+  sortBy?: 'number' | 'createdAt' | 'priority' | 'status' | 'resolutionDue'
+  sortDescending?: boolean
+}
+
+export interface RequestCategory {
+  id: string
+  code: string
+  name: string
+  description?: string
+  defaultPriority: WorkOrderPriority
+  isActive: boolean
+}
+
+export interface SlaPolicy {
+  id: string
+  categoryId?: string
+  categoryName?: string
+  priority: WorkOrderPriority
+  responseMinutes: number
+  resolutionMinutes: number
+}
+
+export interface NamedOption {
+  id: string
+  code: string
+  name: string
+}
+
+// ---------------------------------------------------------------------------
+// Compliance
+// ---------------------------------------------------------------------------
+
+export const ATTESTATION_OUTCOMES = ['Pass', 'PassWithObservations', 'Fail'] as const
+export type AttestationOutcome = (typeof ATTESTATION_OUTCOMES)[number]
+
+export const COMPLIANCE_STATUSES = ['Compliant', 'DueSoon', 'Overdue', 'NonCompliant', 'Inactive'] as const
+export type ComplianceStatus = (typeof COMPLIANCE_STATUSES)[number]
+
+export interface ObligationSummary {
+  id: string
+  code: string
+  title: string
+  regime: string
+  siteId: string
+  siteCode: string
+  assetId?: string
+  assetTag?: string
+  ownerName?: string
+  intervalUnit: RecurrenceUnit
+  intervalValue: number
+  nextDueOn: string
+  lastOutcome?: AttestationOutcome
+  lastPerformedOn?: string
+  status: ComplianceStatus
+}
+
+export interface Attestation {
+  id: string
+  performedOn: string
+  outcome: AttestationOutcome
+  performedBy?: string
+  evidenceReference?: string
+  notes?: string
+  workOrderId?: string
+  workOrderReference?: string
+  actorEmail?: string
+  attestedAtUtc: string
+}
+
+export interface ObligationDetail extends ObligationSummary {
+  description?: string
+  reference?: string
+  siteName: string
+  assetName?: string
+  ownerUserId?: string
+  isActive: boolean
+  attestations: Attestation[]
+}
+
+export interface ObligationFields {
+  title: string
+  description?: string | null
+  regime: string
+  reference?: string | null
+  assetId?: string | null
+  ownerUserId?: string | null
+  intervalUnit: RecurrenceUnit
+  intervalValue: number
+  nextDueOn: string
+}
+
+export interface ComplianceCounts {
+  total: number
+  compliant: number
+  dueSoon: number
+  overdue: number
+  nonCompliant: number
+  compliancePercent?: number
+}
+
+export interface ComplianceSummary {
+  overall: ComplianceCounts
+  sites: Array<{ siteId: string; siteCode: string; siteName: string; counts: ComplianceCounts }>
+  regimes: Record<string, ComplianceCounts>
+}
+
+export interface AuditLogEntry {
+  id: number
+  occurredAtUtc: string
+  actorEmail?: string
+  eventType: string
+  entityType?: string
+  entityId?: string
+  succeeded: boolean
+  ipAddress?: string
+  details?: string
+}
+
+// ---------------------------------------------------------------------------
+// Space
+// ---------------------------------------------------------------------------
+
+export const WORKSPACE_TYPES = ['Desk', 'Office', 'MeetingRoom', 'Collaboration', 'Other'] as const
+export type WorkspaceType = (typeof WORKSPACE_TYPES)[number]
+
+export interface SpaceAllocation {
+  id: string
+  workspaceId: string
+  userId?: string
+  userName?: string
+  team?: string
+  startsOn: string
+  endsOn?: string
+  notes?: string
+}
+
+export interface Workspace {
+  id: string
+  siteId: string
+  siteCode: string
+  locationId: string
+  locationPath: string
+  code: string
+  name: string
+  type: WorkspaceType
+  capacity: number
+  isActive: boolean
+  currentAllocations: SpaceAllocation[]
+}
+
+export interface LocationUtilisation {
+  locationId: string
+  locationPath: string
+  locationName: string
+  workspaces: number
+  capacity: number
+  allocatedWorkspaces: number
+  readings: number
+  averageOccupants?: number
+  peakOccupants?: number
+  averageUtilisationPercent?: number
+  peakUtilisationPercent?: number
+}
+
+export interface Utilisation {
+  siteId: string
+  from: string
+  to: string
+  capacity: number
+  workspaces: number
+  allocatedWorkspaces: number
+  allocationPercent?: number
+  locations: LocationUtilisation[]
+}
