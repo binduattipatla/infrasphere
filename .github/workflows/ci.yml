@@ -1,0 +1,98 @@
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: API — build, unit and integration tests
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: infrasphere
+          POSTGRES_PASSWORD: infrasphere
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U infrasphere"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      DOTNET_NOLOGO: true
+      DOTNET_CLI_TELEMETRY_OPTOUT: true
+      # The integration suite creates and drops its own database on this server.
+      INFRASPHERE_TEST_CONNECTION: Host=localhost;Port=5432;Database=infrasphere_ci;Username=infrasphere;Password=infrasphere
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Restore
+        run: dotnet restore InfraSphere.sln
+
+      - name: Build
+        run: dotnet build InfraSphere.sln --no-restore --configuration Release
+
+      - name: Unit tests
+        run: dotnet test tests/InfraSphere.UnitTests --no-build --configuration Release --logger trx --results-directory TestResults
+
+      # A model change with no migration would deploy code against a schema that does not
+      # match it. Fail the build instead.
+      - name: Check for model changes without a migration
+        run: |
+          dotnet tool install --global dotnet-ef --version 8.0.11
+          dotnet ef migrations has-pending-model-changes \
+            --project src/InfraSphere.Infrastructure \
+            --startup-project src/InfraSphere.Api \
+            --configuration Release --no-build
+        env:
+          ConnectionStrings__InfraSphere: Host=localhost;Database=unused;Username=x;Password=x
+          InfraSphere_Jwt__SigningKey: ci-only-signing-key-not-a-secret-0123456789abcdef
+
+      - name: Integration tests
+        run: dotnet test tests/InfraSphere.IntegrationTests --no-build --configuration Release --logger trx --results-directory TestResults
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: TestResults
+
+  frontend:
+    name: Frontend — typecheck and build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run build
