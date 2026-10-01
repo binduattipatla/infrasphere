@@ -439,3 +439,126 @@ target becomes the due date.
 | `validation.invalid_date_range` | 400 | |
 | `contract.not_found` | 404 | |
 | `contract.already_terminated` | 409 | |
+
+---
+
+## Helpdesk
+
+Under `/helpdesk`. **Two audiences.** The helpdesk — anyone holding `helpdesk.assign` or
+`helpdesk.resolve` — sees tickets at the sites in their scope. Everyone else sees only the
+tickets they raised, at any site. A self-registered user is a requester.
+
+| Method | Path | Permission | |
+|---|---|---|---|
+| `GET` | `/helpdesk/requests` | `helpdesk.read` | The queue, or the caller's own tickets. Query: `search` (title or `SR-000123`), `siteId`, `status`, `priority`, `categoryId`, `assignedToMe`, `unassigned`, `breachedOnly`, `includeClosed`, `sortBy` (`number`, `createdAt`, `priority`, `status`, `resolutionDue`) |
+| `GET` | `/helpdesk/requests/{id}` | `helpdesk.read` | With the SLA clock, the conversation (internal notes only for the helpdesk), and `availableActions` |
+| `POST` | `/helpdesk/requests` | `helpdesk.create` | `201`. At any active site. A requester's priority is the category default |
+| `POST` | `/helpdesk/requests/{id}/comments` | `helpdesk.read` | `{ "body": "…", "isInternal": false }`. A requester's reply to a ticket waiting on them restarts the clock |
+| `POST` | `/helpdesk/requests/{id}/rating` | `helpdesk.read` | The requester, once, after resolution: `{ "rating": 1–5, "comment": "…" }` |
+| `POST` | `/helpdesk/requests/{id}/escalate` | `helpdesk.assign` + `maintenance.create` | Raises a work order from the ticket |
+| `GET` | `/helpdesk/sites`, `/helpdesk/sites/{id}/locations` | `helpdesk.create` | Pickers for raising a ticket. Not scoped |
+| `GET` | `/helpdesk/agents?siteId=` | `helpdesk.assign` | Who can take tickets at the site |
+
+### Moves
+
+`POST /helpdesk/requests/{id}/<action>` with `{ "notes": "…", "assigneeUserId": "…" }`.
+
+| Action | Who | Notes |
+|---|---|---|
+| `assign` | `helpdesk.assign` | Assignee must hold `helpdesk.resolve` and act at the site |
+| `start`, `await-requester`, `await-parts`, `resume` | `helpdesk.resolve` — the assignee, anyone if unassigned, or a dispatcher | Awaiting pauses the SLA clock |
+| `resolve` | as above | `notes` required: the requester reads them |
+| `reopen`, `close` | the requester, or `helpdesk.resolve` | `reopen` needs `notes` |
+| `cancel` | the requester before work starts, or `helpdesk.assign` | |
+
+Picking a ticket up (assign, start, a public reply) is the **first response**. Resolved
+tickets nobody reopens are closed after `Helpdesk:AutoCloseAfter` (5 days) by a scheduler.
+
+### Escalation
+
+`escalate` raises a reactive work order at the ticket's site, asset and location, linked to
+the ticket. **Completing that work order resolves the ticket**, with the completion notes,
+in the same transaction.
+
+### Configuration
+
+| Method | Path | Permission | |
+|---|---|---|---|
+| `GET` | `/helpdesk/categories` | `helpdesk.read` | `includeInactive` |
+| `POST` · `PUT` | `/helpdesk/categories`, `/helpdesk/categories/{id}` | `helpdesk.manage_sla` | |
+| `GET` | `/helpdesk/sla-policies` | `helpdesk.read` | |
+| `POST` · `PUT` · `DELETE` | `/helpdesk/sla-policies`, `/helpdesk/sla-policies/{id}` | `helpdesk.manage_sla` | `categoryId` null for the estate-wide default |
+
+A ticket takes its category's policy for its priority, else the default for that
+priority. The seeder provides six starter categories and a default for each priority on a
+helpdesk with none.
+
+| Code | Status | |
+|---|---|---|
+| `service_request.not_found` | 404 | Also for a ticket the caller may not see |
+| `service_request.invalid_transition` | 409 | |
+| `service_request.not_assignee` | 403 | |
+| `service_request.invalid_assignee` | 400 | |
+| `service_request.already_escalated` | 409 | |
+| `service_request.internal_comment_not_allowed` | 403 | |
+| `request_category.not_found`, `request_category.inactive` | 400 | |
+| `validation.sla_policy_already_exists` | 409 | |
+
+---
+
+## Compliance
+
+Under `/compliance`, site-scoped. An obligation's **status is computed** — `Compliant`,
+`DueSoon` (within 30 days), `Overdue`, `NonCompliant` (failed its last check), `Inactive` —
+and only an attestation moves it.
+
+| Method | Path | Permission | |
+|---|---|---|---|
+| `GET` | `/compliance/obligations` | `compliance.read` | Ordered by due date. Query: `search`, `siteId`, `assetId`, `regime`, `status`, `includeInactive`, paging |
+| `GET` | `/compliance/summary` | `compliance.read` | Counts by status, overall, per site and per regime |
+| `GET` | `/compliance/obligations/{id}` | `compliance.read` | With every attestation, newest first |
+| `POST` · `PUT` | `/compliance/obligations`, `/compliance/obligations/{id}` | `compliance.manage` | A hand-moved due date is audited with before and after |
+| `POST` | `/compliance/obligations/{id}/attestations` | `compliance.attest` | `{ performedOn, outcome, evidenceReference, performedBy, notes, raiseWorkOrder }`. A pass moves the next due date one interval on from `performedOn`; a fail leaves it and marks the obligation non-compliant. `raiseWorkOrder` on a fail raises a corrective work order (needs `maintenance.create`) |
+| `GET` | `/compliance/audit-trail` | `audit.read` | The platform audit trail. Query: `eventType` (prefix), `actorEmail`, `entityType`, `entityId`, `succeeded`, `fromUtc`, `toUtc`, paging |
+
+| Code | Status | |
+|---|---|---|
+| `compliance.obligation_not_found` | 404 | |
+| `validation.obligation_code_already_in_use` | 409 | |
+| `compliance.attestation_in_future` | 400 | |
+
+---
+
+## Space
+
+Under `/space`, site-scoped, built on the location tree.
+
+| Method | Path | Permission | |
+|---|---|---|---|
+| `GET` | `/space/workspaces?siteId=&locationId=` | `space.read` | With who holds each one today. `locationId` includes everything beneath it |
+| `GET` | `/space/workspaces/{id}` | `space.read` | |
+| `POST` · `PUT` | `/space/workspaces`, `/space/workspaces/{id}` | `space.manage` | In a location at the workspace's site |
+| `GET` | `/space/workspaces/{id}/allocations` | `space.read` | History, newest first |
+| `POST` | `/space/workspaces/{id}/allocations` | `space.manage` | `{ userId, team, startsOn, endsOn }`. Refused beyond the workspace's capacity on overlapping dates |
+| `POST` | `/space/workspaces/{id}/allocations/{allocationId}/end` | `space.manage` | `{ endsOn }`, default today |
+| `POST` | `/space/occupancy` | `space.manage` | `{ locationId, observedAtUtc, occupants, source }`. A duplicate reading is refused |
+| `GET` | `/space/utilisation?siteId=&from=&to=` | `space.read` | Seats, allocation and average/peak occupancy per location. Default: last 30 days |
+
+| Code | Status | |
+|---|---|---|
+| `space.workspace_not_found`, `space.allocation_not_found` | 404 | |
+| `validation.workspace_code_already_in_use` | 409 | |
+| `space.workspace_full` | 409 | |
+| `space.workspace_inactive` | 409 | |
+| `validation.allocation_holder_required` | 400 | |
+| `space.duplicate_reading` | 409 | |
+
+---
+
+## Session cookie
+
+`login`, `register` and `refresh` set the refresh token as an httpOnly, Secure,
+SameSite=Strict cookie, `infrasphere_refresh`, scoped to `/api/v1/auth`. `refresh` and
+`logout` read it when the body has no token; a token in the body wins. With
+`Auth:ReturnRefreshTokenInBody` off — the default outside Development and tests — the body's
+`refreshToken` is empty, so no script ever holds it.

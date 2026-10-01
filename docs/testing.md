@@ -48,6 +48,8 @@ the migrations to an empty database, runs the seeder, and hands tests an `HttpCl
 | `ErrorContractTests` | Everything in [`api-standards.md`](api-standards.md): one error shape, correlation ids, nothing leaked by a fault |
 | `PersistenceTests` | Migrations, seeding, timestamps, column defaults, partial unique indexes, audit trail survival |
 | `AssetMasterSchemaTests` | The asset tables: relationships, and every state the database is meant to refuse |
+| `ComplianceAndSpaceTests` | A failed check raising remedial work and filtering as non-compliant in SQL; the audit trail; desk capacity and utilisation |
+| `HelpdeskTests` | The requester scope, seeded SLAs, the pausing clock, and escalation resolved by the work order |
 | `VendorTests` | A linked vendor user seeing and working only their company's jobs; an uninsured vendor refused on assignment |
 | `MaintenanceTests` | A work order from draft to closed across two people, an illegal transition, and PPM generation raising each job once |
 | `AssetRegisterTests` | The asset API end to end: lifecycle and history, site scoping, `xmin` concurrency, transfers under the composite site key, category subtree filters |
@@ -126,7 +128,9 @@ For a rule that lives in the database, go through `_api.WithDbAsync(...)`.
 
 ## CI
 
-`.github/workflows/ci.yml` runs both suites on every push and pull request. GitHub's
-runners have Docker, so Testcontainers works there with no configuration. A separate job
-applies the migrations to an empty PostgreSQL and fails if the model has changes that no
-migration covers.
+`.github/workflows/ci.yml` runs on every push to `main` or `develop` and on every pull
+request. The backend job starts a PostgreSQL 16 service container and points the
+integration suite at it with `INFRASPHERE_TEST_CONNECTION`, builds in Release, runs both
+suites, and fails if the EF model has changes that no migration covers
+(`dotnet ef migrations has-pending-model-changes`). The frontend job type-checks and builds
+the bundle.

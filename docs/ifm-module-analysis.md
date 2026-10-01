@@ -182,7 +182,11 @@ external parties; the audit trail for contract changes.
 
 ---
 
-## Helpdesk — *Sprint 5*
+## Helpdesk — *Sprint 5* (built)
+
+Built as analysed, with attachments left for the file-storage work: see the Helpdesk
+section of [`api.md`](api.md). The pausing clock is on `ServiceRequest`; escalation's
+return path is `IServiceRequestLink`.
 
 **Purpose.** How everyone else in the organisation reaches facilities. Highest request
 volume, widest audience, lowest tolerance for friction.
@@ -226,7 +230,10 @@ administrator); the `Requester` role; site scoping for routing.
 
 ---
 
-## Compliance and Space — *Sprints 6–7*
+## Compliance and Space — *Sprints 6–7* (built)
+
+Built: obligations with computed status and append-only evidence, a summary and the audit
+trail viewer; workspaces, allocations, occupancy and utilisation. See [`api.md`](api.md).
 
 Out of scope for the detailed analysis, but their permissions are seeded so roles can be
 cut now.

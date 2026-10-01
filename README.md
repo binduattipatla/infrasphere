@@ -3,15 +3,14 @@
 Integrated Facilities Management platform — facilities, assets, maintenance operations,
 workplace services, vendor management, compliance and space utilisation in one system.
 
-**Sprints 1 and 2 are in.** Sprint 1 laid the foundation: solution structure, the
-identity schema, JWT authentication, role-based access control, and the API's logging,
-error and validation standards. Sprint 2 adds the **asset register** — sites, locations,
-the category tree and assets, with site-scoped access, a lifecycle history and optimistic
-concurrency — and the **administration screens** for users, roles and sites. The
-remaining operational modules (Maintenance, Vendors, Helpdesk, Compliance, Space) are
-analysed in [`docs/ifm-module-analysis.md`](docs/ifm-module-analysis.md) and scheduled
-for later sprints; their permissions already exist in the catalogue, so the roles they
-need are grantable today.
+**All seven modules are in.** Identity and access control, the asset register,
+maintenance with planned work, vendors and contracts, the helpdesk, compliance and space —
+each with its API, its screens, its scoping rules and its tests. The design behind each
+is in [`docs/ifm-module-analysis.md`](docs/ifm-module-analysis.md); every endpoint is in
+[`docs/api.md`](docs/api.md).
+
+Not built yet, because they need file storage: attachments on assets, vendors and tickets,
+asset meter readings, and floor plan images.
 
 ---
 
@@ -173,6 +172,33 @@ Full reasoning in [`docs/architecture.md`](docs/architecture.md).
 - Screens: the vendor register, and a vendor page for details, contacts, contracts and
   evaluations; vendors are offered on work-order assignment
 
+**Helpdesk** (Sprint 5)
+
+- Service requests, raisable by anyone at any site — including self-registered users —
+  on a mobile-first form
+- Requesters see only their own tickets; the helpdesk sees its sites'
+- An SLA clock that pauses while waiting on the requester or on parts; a reply from the
+  requester restarts it; breaches are an indexed query
+- Categories and per-category SLA policies, with seeded defaults
+- Internal notes the requester never sees; satisfaction ratings after resolution
+- Escalation into a work order, and completing that work order resolves the ticket
+- Resolved tickets close themselves after five days
+
+**Compliance** (Sprint 6)
+
+- Statutory obligations by regime, per site or asset, recurring on a schedule
+- Status computed from evidence — compliant, due soon, overdue, or non-compliant after a
+  failed check — never typed in
+- Attestations with the certificate or report reference, append-only; a failure can raise
+  a corrective work order in the same call
+- A compliance summary per site and regime, and the platform audit trail for `audit.read`
+
+**Space** (Sprint 7)
+
+- Workspaces in the location tree, allocated to people or teams with capacity enforced
+- Headcount readings, deduplicated, and utilisation per location — seats, allocation,
+  average and peak occupancy
+
 **Administration screens** (Sprint 2)
 
 - Users: directory with filters and paging, create, profile and site scope, roles,
@@ -239,7 +265,7 @@ next deployment, and nothing is ever revoked by a restart.
 
 ### Upgrading a Sprint 1 database
 
-Sprint 2 adds no migration — the asset tables were already there — but it does add one
+Each sprint's tables arrive by migration, applied as usual. Sprint 2 also added one
 permission, `assets.manage_categories`. Because the seeder never re-grants permissions to
 a role that already exists, an estate created on Sprint 1 starts with nobody holding it.
 Sign in as an administrator, open **Roles → System Administrator** (and **Facility
@@ -272,6 +298,12 @@ Everything below is read from `appsettings.json`, overridden by
 | `Maintenance:ApprovalThreshold` | `5000` | A draft estimated above this must be approved before assignment. |
 | `Maintenance:SchedulerEnabled` | `true` | Runs planned maintenance generation in this process. Turn off on all but one instance if you like; generation is idempotent either way. |
 | `Maintenance:SchedulerInterval` | `01:00:00` | How often due plans are checked. |
+| `Helpdesk:AutoCloseAfter` | `5.00:00:00` | A resolved ticket nobody reopens is closed after this long. |
+| `Helpdesk:SchedulerEnabled` | `true` | Runs the auto-close job in this process. |
+| `Auth:ReturnRefreshTokenInBody` | `false` (`true` in Development) | The refresh token always travels in an httpOnly cookie; this also returns it in the body, for clients without a cookie jar. |
+| `Jwt:SigningKeyFile` | — | Read the signing key from a file — a mounted Docker or Kubernetes secret — instead of configuration. |
+| `Email:Provider` | `Console` | `Smtp` to send through `Email:Smtp:Host`/`Port`/`Username`/`Password`, from `Email:FromAddress`. Mailpit from `docker compose` listens on 1025. |
+| `ForwardedHeaders:Enabled` | `false` | Trust `X-Forwarded-For`/`-Proto` from `ForwardedHeaders:KnownProxies` (IPs) or `KnownNetworks` (CIDR). |
 
 Generate a signing key:
 
@@ -281,12 +313,15 @@ export InfraSphere_Jwt__SigningKey=$(openssl rand -base64 48)
 
 ### Before this goes anywhere real
 
-- [ ] Supply `Jwt:SigningKey` from a secret store, not a config file
-- [ ] Replace `ConsoleEmailSender` with a real provider — it writes reset links to the application log
-- [ ] Set `Database:MigrateOnStartup` to `false` and migrate as a release step
+The platform supports each of these; a deployment still has to switch them on.
+
+- [ ] Supply the signing key from a secret store: `InfraSphere_Jwt__SigningKey`, or a mounted file via `Jwt:SigningKeyFile`
+- [ ] Set `Email:Provider` to `Smtp` and point `Email:Smtp` at your relay — the console sender writes reset links to the log
+- [ ] Leave `Database:MigrateOnStartup` off and run `dotnet InfraSphere.Api.dll --migrate-only` as a release step; it migrates, seeds and exits
 - [ ] Clear the `Seed:*` values once the first administrator exists
-- [ ] Move the refresh token from the response body to an httpOnly, Secure, SameSite=Strict cookie (see the note at the top of `frontend/src/api/tokenStore.ts`)
-- [ ] Configure `ForwardedHeaders` if the API sits behind a proxy, or audit entries will record the proxy's address
+- [x] The refresh token is an httpOnly, Secure, SameSite=Strict cookie; keep `Auth:ReturnRefreshTokenInBody` off for browser deployments
+- [ ] Behind a proxy, set `ForwardedHeaders:Enabled` and its `KnownProxies` or `KnownNetworks`, or audit entries will record the proxy's address
+- [ ] Run one instance with the schedulers on, or all of them — planned maintenance and helpdesk auto-close are idempotent either way
 
 ---
 

@@ -4,6 +4,8 @@
 --  Sprint 2 foundation: the asset master
 --  Sprint 3: maintenance — work orders and planned maintenance
 --  Sprint 4: vendors, contracts, SLAs and evaluations
+--  Sprint 5: helpdesk — service requests, SLA policies, escalation
+--  Sprints 6–7: compliance obligations and evidence; space and utilisation
 --
 --  Reference DDL for the PostgreSQL schema produced by the EF Core model
 --  in src/InfraSphere.Infrastructure/Persistence.
@@ -14,6 +16,7 @@
 --      Persistence/Migrations/*_AddAssetMaster.cs
 --      Persistence/Migrations/*_AddMaintenance.cs
 --      Persistence/Migrations/*_AddVendors.cs
+--      Persistence/Migrations/*_AddHelpdeskComplianceAndSpace.cs
 --  applied with: dotnet ef database update
 --  Keep this file in step with the model when the schema changes.
 --
@@ -1099,5 +1102,245 @@ CREATE INDEX ix_vendor_evaluations_evaluated_by_user_id ON vendor_evaluations (e
 ALTER TABLE work_orders
     ADD CONSTRAINT fk_work_orders_assigned_vendor
     FOREIGN KEY (assigned_vendor_id) REFERENCES vendors (id) ON DELETE RESTRICT;
+
+-- =====================================================================
+--  Sprint 5 — Helpdesk
+--
+--  Tickets, their categories and SLA policies, and the comment thread.
+--  The SLA clock pauses while a ticket waits on the requester or on
+--  parts: resolution_due_at_utc moves out by every banked minute of
+--  pause, and is stored so "which tickets are late" is an index scan.
+-- =====================================================================
+
+CREATE TABLE request_categories (
+    id                      uuid            PRIMARY KEY,
+    code                    varchar(32)     NOT NULL,
+    name                    varchar(150)    NOT NULL,
+    description             varchar(400)    NULL,
+    default_priority        smallint        NOT NULL,
+    is_active               boolean         NOT NULL,
+    created_at_utc          timestamptz     NOT NULL,
+    updated_at_utc          timestamptz     NULL,
+    CONSTRAINT ck_request_categories_default_priority_range CHECK (default_priority BETWEEN 0 AND 3)
+);
+
+CREATE UNIQUE INDEX ix_request_categories_code ON request_categories (code);
+
+-- A category's own policy for a priority, or — category_id NULL — the
+-- estate-wide default for it. One of each, enforced by two partial indexes
+-- because NULLs are distinct.
+CREATE TABLE sla_policies (
+    id                      uuid            PRIMARY KEY,
+    category_id             uuid            NULL,
+    priority                smallint        NOT NULL,
+    response_minutes        integer         NOT NULL,
+    resolution_minutes      integer         NOT NULL,
+    created_at_utc          timestamptz     NOT NULL,
+    updated_at_utc          timestamptz     NULL,
+    CONSTRAINT fk_sla_policies_category FOREIGN KEY (category_id) REFERENCES request_categories (id) ON DELETE CASCADE,
+    CONSTRAINT ck_sla_policies_priority_range CHECK (priority BETWEEN 0 AND 3),
+    CONSTRAINT ck_sla_policies_response_positive CHECK (response_minutes > 0),
+    CONSTRAINT ck_sla_policies_resolution_after_response CHECK (resolution_minutes >= response_minutes)
+);
+
+CREATE UNIQUE INDEX ix_sla_policies_category_id_priority ON sla_policies (category_id, priority) WHERE category_id IS NOT NULL;
+CREATE UNIQUE INDEX ix_sla_policies_default_priority     ON sla_policies (priority)              WHERE category_id IS NULL;
+
+CREATE TABLE service_requests (
+    id                          uuid            PRIMARY KEY,
+    number                      bigint          GENERATED ALWAYS AS IDENTITY,
+    title                       varchar(200)    NOT NULL,
+    description                 varchar(4000)   NULL,
+    site_id                     uuid            NOT NULL,
+    location_id                 uuid            NULL,
+    asset_id                    uuid            NULL,
+    category_id                 uuid            NOT NULL,
+    priority                    smallint        NOT NULL,
+    status                      smallint        NOT NULL,
+    requester_user_id           uuid            NULL,
+    requester_email             varchar(256)    NULL,
+    assigned_to_user_id         uuid            NULL,
+    -- Copied from the policy when raised: a later policy change does not move goalposts.
+    response_target_minutes     integer         NULL,
+    resolution_target_minutes   integer         NULL,
+    response_due_at_utc         timestamptz     NULL,
+    resolution_due_at_utc       timestamptz     NULL,
+    first_responded_at_utc      timestamptz     NULL,
+    resolved_at_utc             timestamptz     NULL,
+    resolution_notes            varchar(4000)   NULL,
+    closed_at_utc               timestamptz     NULL,
+    cancelled_at_utc            timestamptz     NULL,
+    paused_minutes              integer         NOT NULL,
+    paused_since_utc            timestamptz     NULL,
+    work_order_id               uuid            NULL,
+    satisfaction_rating         integer         NULL,
+    satisfaction_comment        varchar(2000)   NULL,
+    created_at_utc              timestamptz     NOT NULL,
+    updated_at_utc              timestamptz     NULL,
+    CONSTRAINT fk_service_requests_site        FOREIGN KEY (site_id)             REFERENCES sites (id)              ON DELETE RESTRICT,
+    CONSTRAINT fk_service_requests_location_same_site FOREIGN KEY (location_id, site_id) REFERENCES locations (id, site_id) ON DELETE RESTRICT,
+    CONSTRAINT fk_service_requests_asset       FOREIGN KEY (asset_id)            REFERENCES assets (id)             ON DELETE RESTRICT,
+    CONSTRAINT fk_service_requests_category    FOREIGN KEY (category_id)         REFERENCES request_categories (id) ON DELETE RESTRICT,
+    CONSTRAINT fk_service_requests_requester   FOREIGN KEY (requester_user_id)   REFERENCES users (id)              ON DELETE SET NULL,
+    CONSTRAINT fk_service_requests_assigned_to FOREIGN KEY (assigned_to_user_id) REFERENCES users (id)              ON DELETE SET NULL,
+    CONSTRAINT fk_service_requests_work_order  FOREIGN KEY (work_order_id)       REFERENCES work_orders (id)        ON DELETE SET NULL,
+    CONSTRAINT ck_service_requests_status_range   CHECK (status BETWEEN 0 AND 7),
+    CONSTRAINT ck_service_requests_priority_range CHECK (priority BETWEEN 0 AND 3),
+    CONSTRAINT ck_service_requests_paused_minutes_non_negative CHECK (paused_minutes >= 0),
+    CONSTRAINT ck_service_requests_rating_range CHECK (satisfaction_rating IS NULL OR satisfaction_rating BETWEEN 1 AND 5),
+    CONSTRAINT ck_service_requests_resolved_has_date CHECK (status NOT IN (5, 6) OR resolved_at_utc IS NOT NULL),
+    -- Paused exactly when waiting on the requester or on parts.
+    CONSTRAINT ck_service_requests_paused_when_waiting CHECK ((status IN (3, 4)) = (paused_since_utc IS NOT NULL))
+);
+
+CREATE UNIQUE INDEX ix_service_requests_number            ON service_requests (number);
+CREATE INDEX ix_service_requests_site_id_status           ON service_requests (site_id, status);
+CREATE INDEX ix_service_requests_requester_created        ON service_requests (requester_user_id, created_at_utc);
+CREATE INDEX ix_service_requests_assigned_to_status       ON service_requests (assigned_to_user_id, status);
+CREATE INDEX ix_service_requests_status_resolution_due    ON service_requests (status, resolution_due_at_utc);
+CREATE INDEX ix_service_requests_category_id              ON service_requests (category_id);
+CREATE INDEX ix_service_requests_asset_id                 ON service_requests (asset_id);
+CREATE INDEX ix_service_requests_location_id              ON service_requests (location_id, site_id);
+CREATE INDEX ix_service_requests_work_order_id            ON service_requests (work_order_id);
+
+CREATE TABLE request_comments (
+    id                      uuid            PRIMARY KEY,
+    service_request_id      uuid            NOT NULL,
+    author_user_id          uuid            NULL,
+    actor_email             varchar(256)    NULL,
+    body                    varchar(4000)   NOT NULL,
+    -- Never shown to the requester.
+    is_internal             boolean         NOT NULL,
+    created_at_utc          timestamptz     NOT NULL,
+    CONSTRAINT fk_request_comments_service_request FOREIGN KEY (service_request_id) REFERENCES service_requests (id) ON DELETE CASCADE,
+    CONSTRAINT fk_request_comments_author          FOREIGN KEY (author_user_id)     REFERENCES users (id)            ON DELETE SET NULL
+);
+
+CREATE INDEX ix_request_comments_request_id_created_at_utc ON request_comments (service_request_id, created_at_utc);
+CREATE INDEX ix_request_comments_author_user_id            ON request_comments (author_user_id);
+
+-- Escalation runs both ways.
+ALTER TABLE work_orders
+    ADD CONSTRAINT fk_work_orders_service_request
+    FOREIGN KEY (service_request_id) REFERENCES service_requests (id) ON DELETE SET NULL;
+
+-- =====================================================================
+--  Sprints 6 and 7 — Compliance and Space
+-- =====================================================================
+
+-- A recurring statutory duty. Status is computed from next_due_on and
+-- last_outcome, never stored; only an attestation moves either.
+CREATE TABLE compliance_obligations (
+    id                      uuid            PRIMARY KEY,
+    code                    varchar(64)     NOT NULL,
+    title                   varchar(200)    NOT NULL,
+    description             varchar(4000)   NULL,
+    regime                  varchar(100)    NOT NULL,
+    reference               varchar(200)    NULL,
+    site_id                 uuid            NOT NULL,
+    asset_id                uuid            NULL,
+    owner_user_id           uuid            NULL,
+    interval_unit           smallint        NOT NULL,
+    interval_value          integer         NOT NULL,
+    next_due_on             date            NOT NULL,
+    last_outcome            smallint        NULL,
+    last_performed_on       date            NULL,
+    is_active               boolean         NOT NULL,
+    created_at_utc          timestamptz     NOT NULL,
+    updated_at_utc          timestamptz     NULL,
+    CONSTRAINT fk_compliance_obligations_site  FOREIGN KEY (site_id)       REFERENCES sites (id)  ON DELETE RESTRICT,
+    CONSTRAINT fk_compliance_obligations_asset FOREIGN KEY (asset_id)      REFERENCES assets (id) ON DELETE RESTRICT,
+    CONSTRAINT fk_compliance_obligations_owner FOREIGN KEY (owner_user_id) REFERENCES users (id)  ON DELETE SET NULL,
+    CONSTRAINT ck_compliance_obligations_interval_unit_range CHECK (interval_unit BETWEEN 0 AND 3),
+    CONSTRAINT ck_compliance_obligations_interval_positive CHECK (interval_value > 0),
+    CONSTRAINT ck_compliance_obligations_last_outcome_range CHECK (last_outcome IS NULL OR last_outcome BETWEEN 0 AND 2),
+    CONSTRAINT ck_compliance_obligations_outcome_has_date CHECK ((last_outcome IS NULL) = (last_performed_on IS NULL))
+);
+
+CREATE UNIQUE INDEX ix_compliance_obligations_code               ON compliance_obligations (code);
+CREATE INDEX ix_compliance_obligations_site_id_next_due_on       ON compliance_obligations (site_id, next_due_on);
+CREATE INDEX ix_compliance_obligations_asset_id                  ON compliance_obligations (asset_id);
+CREATE INDEX ix_compliance_obligations_owner_user_id             ON compliance_obligations (owner_user_id);
+
+-- Evidence. Append-only, and never deleted with its obligation.
+CREATE TABLE compliance_attestations (
+    id                      uuid            PRIMARY KEY,
+    obligation_id           uuid            NOT NULL,
+    performed_on            date            NOT NULL,
+    outcome                 smallint        NOT NULL,
+    performed_by            varchar(200)    NULL,
+    evidence_reference      varchar(200)    NULL,
+    notes                   varchar(4000)   NULL,
+    work_order_id           uuid            NULL,
+    attested_by_user_id     uuid            NULL,
+    actor_email             varchar(256)    NULL,
+    attested_at_utc         timestamptz     NOT NULL,
+    CONSTRAINT fk_compliance_attestations_obligation  FOREIGN KEY (obligation_id)       REFERENCES compliance_obligations (id) ON DELETE RESTRICT,
+    CONSTRAINT fk_compliance_attestations_work_order  FOREIGN KEY (work_order_id)       REFERENCES work_orders (id)            ON DELETE SET NULL,
+    CONSTRAINT fk_compliance_attestations_attested_by FOREIGN KEY (attested_by_user_id) REFERENCES users (id)                  ON DELETE SET NULL,
+    CONSTRAINT ck_compliance_attestations_outcome_range CHECK (outcome BETWEEN 0 AND 2)
+);
+
+CREATE INDEX ix_compliance_attestations_obligation_id_performed_on ON compliance_attestations (obligation_id, performed_on);
+CREATE INDEX ix_compliance_attestations_work_order_id              ON compliance_attestations (work_order_id);
+CREATE INDEX ix_compliance_attestations_attested_by_user_id        ON compliance_attestations (attested_by_user_id);
+
+CREATE TABLE workspaces (
+    id                      uuid            PRIMARY KEY,
+    site_id                 uuid            NOT NULL,
+    location_id             uuid            NOT NULL,
+    code                    varchar(64)     NOT NULL,
+    name                    varchar(200)    NOT NULL,
+    type                    smallint        NOT NULL,
+    capacity                integer         NOT NULL,
+    is_active               boolean         NOT NULL,
+    created_at_utc          timestamptz     NOT NULL,
+    updated_at_utc          timestamptz     NULL,
+    CONSTRAINT fk_workspaces_site FOREIGN KEY (site_id) REFERENCES sites (id) ON DELETE RESTRICT,
+    CONSTRAINT fk_workspaces_location_same_site FOREIGN KEY (location_id, site_id) REFERENCES locations (id, site_id) ON DELETE RESTRICT,
+    CONSTRAINT ck_workspaces_type_range CHECK (type BETWEEN 0 AND 4),
+    CONSTRAINT ck_workspaces_capacity_positive CHECK (capacity > 0)
+);
+
+CREATE UNIQUE INDEX ix_workspaces_site_id_code ON workspaces (site_id, code);
+CREATE INDEX ix_workspaces_location_id        ON workspaces (location_id, site_id);
+
+CREATE TABLE space_allocations (
+    id                      uuid            PRIMARY KEY,
+    workspace_id            uuid            NOT NULL,
+    user_id                 uuid            NULL,
+    team                    varchar(150)    NULL,
+    starts_on               date            NOT NULL,
+    ends_on                 date            NULL,
+    notes                   varchar(400)    NULL,
+    created_at_utc          timestamptz     NOT NULL,
+    CONSTRAINT fk_space_allocations_workspace FOREIGN KEY (workspace_id) REFERENCES workspaces (id) ON DELETE RESTRICT,
+    CONSTRAINT fk_space_allocations_user      FOREIGN KEY (user_id)      REFERENCES users (id)      ON DELETE SET NULL,
+    CONSTRAINT ck_space_allocations_dates_ordered CHECK (ends_on IS NULL OR ends_on >= starts_on),
+    CONSTRAINT ck_space_allocations_has_holder CHECK (user_id IS NOT NULL OR team IS NOT NULL)
+);
+
+CREATE INDEX ix_space_allocations_workspace_id_starts_on ON space_allocations (workspace_id, starts_on);
+CREATE INDEX ix_space_allocations_user_id                ON space_allocations (user_id);
+
+CREATE TABLE occupancy_readings (
+    id                      bigint          GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+    site_id                 uuid            NOT NULL,
+    location_id             uuid            NOT NULL,
+    observed_at_utc         timestamptz     NOT NULL,
+    occupants               integer         NOT NULL,
+    source                  smallint        NOT NULL,
+    recorded_by_user_id     uuid            NULL,
+    created_at_utc          timestamptz     NOT NULL,
+    CONSTRAINT fk_occupancy_readings_location_same_site FOREIGN KEY (location_id, site_id) REFERENCES locations (id, site_id) ON DELETE CASCADE,
+    CONSTRAINT fk_occupancy_readings_recorded_by FOREIGN KEY (recorded_by_user_id) REFERENCES users (id) ON DELETE SET NULL,
+    CONSTRAINT ck_occupancy_readings_occupants_non_negative CHECK (occupants >= 0),
+    CONSTRAINT ck_occupancy_readings_source_range CHECK (source BETWEEN 0 AND 2)
+);
+
+-- A reading delivered twice must not count twice.
+CREATE UNIQUE INDEX ix_occupancy_readings_location_id_observed_at ON occupancy_readings (location_id, observed_at_utc);
+CREATE INDEX ix_occupancy_readings_site_id_observed_at            ON occupancy_readings (site_id, observed_at_utc);
+CREATE INDEX ix_occupancy_readings_recorded_by_user_id            ON occupancy_readings (recorded_by_user_id);
 
 COMMIT;
